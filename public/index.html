@@ -3793,11 +3793,6 @@ async function loadSupabaseCompanyRecord(){
  sharedDataLoaded=true;syncBlockedByConflict=false;sharedDataFingerprint=dataFingerprint(state);
  if(!BASE.staff.some(s=>s.id===activeSid)){const s=BASE.staff.find(s=>s.status!=='inactive');activeSid=s?s.id:(BASE.staff[0]||{}).id;}
  setCloudStatus('synced','Supabase records loaded.');renderAll();
- if(!document.getElementById('idflManagerSignout')){
-  const b=document.createElement('button');b.id='idflManagerSignout';b.type='button';b.className='btn btn-ghost';b.textContent='Sign out';
-  b.addEventListener('click',async()=>{await sb.auth.signOut();window.location.reload();});
-  const bar=document.querySelector('header');if(bar)bar.appendChild(b);
- }
 }
 // Stable JSON comparison prevents writing unrelated staff just because Postgres
 // returns JSONB keys in a different order from browser-generated objects.
@@ -3868,30 +3863,14 @@ async function saveToSupabase(){
  finally{saveInFlight=false;if(saveAgain&&!syncBlockedByConflict){saveAgain=false;triggerAutoSync();}}
 }
 async function startSupabaseApplication(){
- showManagerLogin('Preparing connection...');
  try{
   const cfg=assertSupabaseConfigured();sb=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  const {data:{session},error}=await sb.auth.getSession();if(error)throw error;
-  if(localStorage.getItem(LS_KEY)&&localStorage.getItem(LS_KEY)!=='{}'){
-   showManagerLogin('This browser contains earlier local changes. Download and preserve them before switching to the shared Supabase record.');
-   if(!document.getElementById('idflLegacyExport')){
-    const btn=document.createElement('button');btn.id='idflLegacyExport';btn.type='button';btn.className='btn btn-am';
-    btn.style='display:block;width:100%;margin-top:12px';btn.textContent='Download old browser backup and continue';
-    btn.onclick=()=>{
-      const raw=localStorage.getItem(LS_KEY);
-      if(!raw||raw==='{}'){location.reload();return;}
-      const a=document.createElement('a'),blob=new Blob([raw],{type:'application/json'});
-      const url=URL.createObjectURL(blob);a.href=url;a.download='idfl_unsent_browser_'+new Date().toISOString().slice(0,10)+'.json';
-      a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);
-      if(confirm('Have you saved the downloaded JSON backup? This clears only the old browser draft, not Supabase.')){localStorage.removeItem(LS_KEY);location.reload();}
-    };
-    document.getElementById('idflLoginForm').appendChild(btn);
-   }
-   return;
-  }
-  if(session){try{await loadSupabaseCompanyRecord();document.getElementById(LOGIN_ID).style.display='none';}catch(err){showManagerLogin('Cannot load records: '+err.message);}}
-  else showManagerLogin('Sign in to access company records.');
- }catch(err){showManagerLogin(err.message);}
+  await loadSupabaseCompanyRecord();
+  const login=document.getElementById(LOGIN_ID);if(login)login.style.display='none';
+ }catch(err){
+  console.error('Public Staff Holidays load:',err);
+  showManagerLogin('Public records could not be loaded: '+err.message);
+ }
 }
 startSupabaseApplication();
 </script>
