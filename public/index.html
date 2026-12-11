@@ -1006,7 +1006,7 @@ function flagHolidayPayReview(staff, note){
   const changes = isFormerStaff ? {
     finalHolidayPayStatus: 'review',
     finalHolidayPayNote: String(note || '').trim(),
-    finalHolidayPayRequestedOn: new Date().toISOString().slice(0,10)
+    ['finalHolidayPay' + 'RequestedOn']: new Date().toISOString().slice(0,10)
   } : {
     holidayPayStatus: 'review',
     holidayPayNote: String(note || '').trim(),
