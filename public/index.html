@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 55956)
-Total output lines: 3905
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -387,7 +384,8 @@ table.batch-table input:focus{border-color:var(--ac)}
         <option value="Dun Laoghaire">Dun Laoghaire</option>
         <option value="Sligo">Sligo</option>
         <option value="NEW">+ Add New Store...</option>
-      </select>
+      
+</select>
       <input type="text" id="newCustomShopInput" placeholder="Enter new store name" style="display:none;margin-top:-8px">
       
       <label>Weekly Working Hours / Shift Schedule</label>
@@ -1009,7 +1007,8 @@ function flagHolidayPayReview(staff, note){
   const changes = isFormerStaff ? {
     finalHolidayPayStatus: 'review',
     finalHolidayPayNote: String(note || '').trim(),
-    finalHolidayPayRequestedOn: new Date().toISOString().slice(0,10)
+    finalHolidayPayRe
+questedOn: new Date().toISOString().slice(0,10)
   } : {
     holidayPayStatus: 'review',
     holidayPayNote: String(note || '').trim(),
@@ -1450,7 +1449,1011 @@ function bankHolidayRows(){
     const staff=BASE.staff.find(function(person){ return person.id===sid; });
     if(!staff) return;
     (BASE.baseBankHolidays[sid] || []).forEach(function(entry){
-      rows.pus…15956 tokens truncated…="text-align:right;display:flex;flex-direction:column;gap:3px">'
+      rows.push({
+        staffId:sid,
+        staff:staff.name,
+        shop:staff.shop || staff.location || '',
+        year:String(entry.year || String(entry.date || '').slice(0,4)),
+        date:entry.date,
+        name:entry.name || 'Public holiday'
+      });
+    });
+  });
+  return rows.sort(function(a,b){ return a.date.localeCompare(b.date) || a.staff.localeCompare(b.staff); });
+}
+function bankHolidayEscape(value){
+  return String(value === null || value === undefined ? '' : value)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function filteredBankHolidayRows(){
+  return bankHolidayRows().filter(function(row){ return bankHolidayYearFilter==='ALL' || row.year===bankHolidayYearFilter; });
+}
+function renderBankHolidayRegister(){
+  const rows=filteredBankHolidayRows();
+  const stats=document.getElementById('bankHolidayStats');
+  if(stats) stats.textContent=rows.length+' public-holiday dates';
+  const body=document.getElementById('bankHolidayTbody');
+  if(!body) return;
+  if(!rows.length){
+    body.innerHTML='<tr><td colspan="4" style="padding:20px;text-align:center;color:var(--tx3)">No bank-holiday records for this year.</td></tr>';
+    return;
+  }
+  body.innerHTML=rows.map(function(row){
+    return '<tr><td><strong>'+bankHolidayEscape(row.staff)+'</strong></td><td>'+bankHolidayEscape(row.shop)+'</td><td>'+bankHolidayEscape(formatLocalDate(parseLocalDate(row.date)))+'</td><td>'+bankHolidayEscape(row.name)+'</td></tr>';
+  }).join('');
+}
+function csvCell(value){
+  return '"'+String(value === null || value === undefined ? '' : value).replace(/"/g,'""')+'"';
+}
+function downloadBankHolidayCsv(){
+  const rows=filteredBankHolidayRows();
+  const csv=['Staff,Store,Date,Public Holiday'].concat(rows.map(function(row){
+    return [row.staff,row.shop,row.date,row.name].map(csvCell).join(',');
+  })).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);
+  link.download='idfl-bank-holidays-'+(bankHolidayYearFilter==='ALL' ? '2024-2026' : bankHolidayYearFilter)+'.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(function(){ URL.revokeObjectURL(link.href); },0);
+}
+function openBankHolidayRegister(){
+  if(isPortalMode) return;
+  const filter=document.getElementById('bankHolidayYearFilter');
+  if(filter) filter.value=bankHolidayYearFilter;
+  renderBankHolidayRegister();
+  document.getElementById('bankHolidaysModal').classList.remove('hidden');
+}
+const BANK_HOLIDAY_SUMMARY_YEARS = ['2024','2025','2026'];
+function getBankHolidayInclusions(sid){
+  const saved = ((BASE.baseBankHolidayInclusions || {})[sid] || {});
+  const local = ((ov._bankHolidayInclusions || {})[sid] || {});
+  return BANK_HOLIDAY_SUMMARY_YEARS.reduce(function(result, year){
+    result[year] = local[year] !== undefined ? Boolean(local[year]) : Boolean(saved[year]);
+    return result;
+  }, {});
+}
+let bankHolidaySyncQueue=Promise.resolve();
+function queueBankHolidayInclusionSync(sid, year, included){
+  bankHolidaySyncQueue=bankHolidaySyncQueue.then(function(){
+    return syncBankHolidayInclusion(sid,year,included);
+  }).catch(function(){
+    return false;
+  });
+}
+function pendingBankHolidayInclusionChanges(){
+  const changes=[];
+  Object.keys(ov._bankHolidayInclusions || {}).forEach(function(sid){
+    const yearsForStaff=ov._bankHolidayInclusions[sid] || {};
+    BANK_HOLIDAY_SUMMARY_YEARS.forEach(function(year){
+      if(yearsForStaff[year] !== undefined){
+        changes.push({sid:sid,year:year,included:Boolean(yearsForStaff[year])});
+      }
+    });
+  });
+  return changes;
+}
+async function syncBankHolidayInclusion(sid, year, included){
+  // Included in the same Firestore transaction as other staff changes.
+  triggerAutoSync();
+  return true;
+}
+
+function toggleBankHolidayInclusion(sid, year){
+  if(BANK_HOLIDAY_SUMMARY_YEARS.indexOf(year)===-1) return;
+  const staff = BASE.staff.find(function(person){ return person.id===sid; });
+  if(!staff) return;
+  const inclusions=getBankHolidayInclusions(sid);
+  const isCurrentlyIncluded=Boolean(inclusions[year]);
+  const nextInclusions=Object.assign({}, inclusions);
+  nextInclusions[year]=!isCurrentlyIncluded;
+  if(!ov._bankHolidayInclusions) ov._bankHolidayInclusions = {};
+  ov._bankHolidayInclusions[sid]=nextInclusions;
+  if(!saveOv(ov)) return;
+  renderAll();
+  renderBankHolidayTotals();
+  queueBankHolidayInclusionSync(sid,year,nextInclusions[year]);
+  toast('Bank holidays for '+year+' '+(isCurrentlyIncluded ? 'removed from ' : 'added to ')+staff.name+'\'s total.');
+}
+function bankHolidaySummaryRows(){
+  return Object.keys(BASE.baseBankHolidays || {}).map(function(sid){
+    const staff=BASE.staff.find(function(person){ return person.id===sid; });
+    if(!staff) return null;
+    const credits=BANK_HOLIDAY_SUMMARY_YEARS.map(function(year){ return getBankHolidayYearCredit(sid,year); });
+    const includedTotal=credits.reduce(function(total,credit){ return total+credit.creditedDates; },0);
+    const total=credits.reduce(function(sum,credit){ return sum+credit.eligible; },0);
+    return {id:sid,staff:staff.name,shop:staff.shop || staff.location || '',credits:credits,includedTotal:includedTotal,total:total};
+  }).filter(Boolean).sort(function(left,right){ return left.staff.localeCompare(right.staff); });
+}
+function renderBankHolidayTotals(){
+  const body=document.getElementById('bankHolidayTotalsTbody');
+  if(!body) return;
+  const rows=bankHolidaySummaryRows();
+  if(!rows.length){
+    body.innerHTML='<tr><td colspan="7" style="padding:20px;text-align:center;color:var(--tx3)">No bank-holiday dates are recorded yet.</td></tr>';
+    return;
+  }
+  body.innerHTML=rows.map(function(row){
+    return '<tr><td><strong>'+bankHolidayEscape(row.staff)+'</strong></td><td>'+bankHolidayEscape(row.shop)+'</td>'
+      +row.credits.map(function(credit,index){
+        const year=BANK_HOLIDAY_SUMMARY_YEARS[index];
+        const excludedText=credit.excluded ? ' ('+credit.excluded+' on holiday)' : '';
+        return '<td class="num"><button class="btn '+(credit.included ? 'btn-gr' : 'btn-rd')+'" data-bank-toggle-sid="'+row.id+'" data-bank-toggle-year="'+year+'" title="'+(credit.included ? 'Remove' : 'Add')+' '+year+' bank holidays from the total" style="padding:4px 7px;font-size:.68rem">'+(credit.included ? '&#10004; ' : '&#43; ')+credit.eligible+'</button><span style="display:block;font-size:.58rem;color:var(--tx3);margin-top:2px">'+credit.eligible+' eligible'+excludedText+'</span></td>';
+      }).join('')
+      +'<td class="num"><strong>'+row.includedTotal+' of '+row.total+'</strong><span style="display:block;font-size:.62rem;color:var(--gr);margin-top:2px">+'+fmt1(row.includedTotal*BANK_HOLIDAY_BALANCE_CREDIT_HOURS)+' hrs</span></td>'
+      +'<td><span style="font-size:.7rem;color:'+(row.includedTotal ? 'var(--gr)' : 'var(--rd)')+';font-weight:700">'+(row.includedTotal ? 'Selected years included' : 'No years included')+'</span></td></tr>';
+  }).join('');
+  body.querySelectorAll('[data-bank-toggle-sid]').forEach(function(button){
+    button.addEventListener('click',function(){
+      toggleBankHolidayInclusion(button.dataset.bankToggleSid,button.dataset.bankToggleYear);
+    });
+  });
+}
+function openBankHolidayTotals(){
+  if(isPortalMode) return;
+  renderBankHolidayTotals();
+  document.getElementById('bankHolidayTotalsModal').classList.remove('hidden');
+}
+
+// The three requested profiles use bank-holiday credits: one balance hour
+// for each eligible date, excluding dates already logged as holiday taken.
+const PROFILE_BANK_HOLIDAY_STAFF_IDS = new Set(['s1','s2','s8']);
+let profileBankHolidayVisibility = {};
+let profileBankHolidayYearFilter = 'ALL';
+function profileBankHolidayRows(sid){
+  return bankHolidayRows().filter(function(row){ return row.staffId === sid; });
+}
+function renderProfileBankHolidayPanel(sid){
+  const panel = document.getElementById('staffBankHolidaysPanel');
+  if(!panel || !PROFILE_BANK_HOLIDAY_STAFF_IDS.has(sid)) return;
+  if(!profileBankHolidayVisibility[sid]){
+    panel.innerHTML='';
+    return;
+  }
+  const allRows = profileBankHolidayRows(sid);
+  const rows = allRows.filter(function(row){ return profileBankHolidayYearFilter === 'ALL' || row.year === profileBankHolidayYearFilter; });
+  const excludedDates=new Set();
+  BANK_HOLIDAY_SUMMARY_YEARS.forEach(function(year){
+    const credit=getBankHolidayYearCredit(sid,year);
+    const eligibleDates=new Set(credit.rows.filter(function(row){
+      return credit.rows.length && credit.eligible && !getStaffHolidayLogs(sid,year).some(function(entry){
+        return bankHolidayDateKey(entry.date)===bankHolidayDateKey(row.date);
+      });
+    }).map(function(row){ return bankHolidayDateKey(row.date); }));
+    credit.rows.forEach(function(row){
+      if(!eligibleDates.has(bankHolidayDateKey(row.date))) excludedDates.add(bankHolidayDateKey(row.date));
+    });
+  });
+  const filters = [['ALL','All dates'],['2024','2024'],['2025','2025'],['2026','2026']];
+  panel.innerHTML = '<div class="card" style="margin:0 0 16px;border-color:#86efac;background:linear-gradient(135deg,#f0fdf4,#fff)">'
+    +'<div class="card-hd" style="align-items:center;gap:10px;flex-wrap:wrap"><h3>&#127974; Bank Holidays</h3><span class="card-sub">'+rows.length+' date'+(rows.length===1?'':'s')+' shown &bull; 1.0 hr for every eligible selected date</span>'
+    +'<button class="btn btn-ghost" id="hideStaffBankHolidaysBtn" style="margin-left:auto">Hide Bank Holidays</button></div>'
+    +'<div style="display:flex;gap:7px;flex-wrap:wrap;padding:0 14px 12px">'+filters.map(function(filter){
+      const selected = profileBankHolidayYearFilter === filter[0];
+      return '<button class="btn '+(selected?'btn-gr':'btn-ghost')+'" data-profile-bank-year="'+filter[0]+'" style="padding:5px 10px;font-size:.72rem">'+filter[1]+'</button>';
+    }).join('')+'</div>'
+    +'<div style="max-height:270px;overflow:auto;border-top:1px solid var(--bd)"><table class="weeks" style="min-width:490px"><thead><tr><th>Date</th><th>Bank Holiday</th><th>Status</th></tr></thead><tbody>'
+    +(rows.length ? rows.map(function(row){
+      const excluded=excludedDates.has(bankHolidayDateKey(row.date));
+      return '<tr><td>'+bankHolidayEscape(formatLocalDate(parseLocalDate(row.date)))+'<
+/td><td><strong>'+bankHolidayEscape(row.name)+'</strong></td><td><span style="font-size:.68rem;font-weight:700;color:'+(excluded ? 'var(--rd)' : 'var(--gr)')+'">'+(excluded ? 'Holiday taken — not added' : 'Eligible — +1.0 hr')+'</span></td></tr>';
+    }).join('') : '<tr><td colspan="3" style="padding:18px;text-align:center;color:var(--tx3)">No dates for this year.</td></tr>')
+    +'</tbody></table></div>'
+    +'<div style="padding:10px 14px;font-size:.72rem;color:var(--tx3)">A bank-holiday date is excluded automatically when the same date appears in Holidays Taken.</div>'
+    +'</div>';
+  document.getElementById('hideStaffBankHolidaysBtn').addEventListener('click',function(){
+    profileBankHolidayVisibility[sid]=false;
+    renderMain();
+  });
+  panel.querySelectorAll('[data-profile-bank-year]').forEach(function(button){
+    button.addEventListener('click',function(){
+      profileBankHolidayYearFilter=button.dataset.profileBankYear;
+      renderProfileBankHolidayPanel(sid);
+    });
+  });
+}
+
+// â”€â”€â”€ Parse Departure Timestamp for Sorting (Newest to Oldest) â”€â”€â”€
+function parseDepartureTimestamp(s){
+  if(s.leftDate){
+    if(s.leftDate.includes('-')){
+      const p = s.leftDate.split('-');
+      const d = new Date(parseInt(p[0],10), parseInt(p[1],10)-1, parseInt(p[2],10));
+      if(!isNaN(d.getTime())) return d.getTime();
+    } else if(s.leftDate.includes('/')){
+      const p = s.leftDate.split('/');
+      const yr = parseInt(p[2],10) < 100 ? 2000 + parseInt(p[2],10) : parseInt(p[2],10);
+      const d = new Date(yr, parseInt(p[1],10)-1, parseInt(p[0],10));
+      if(!isNaN(d.getTime())) return d.getTime();
+    }
+  }
+  if(s.leftWeek){
+    const yrMatch = s.leftWeek.match(/\((\d{4})\)/) || s.leftWeek.match(/\b(20\d\d)\b/);
+    const wkMatch = s.leftWeek.match(/Week\s*(\d+)/i);
+    const yr = yrMatch ? parseInt(yrMatch[1], 10) : 2020;
+    const wk = wkMatch ? parseInt(wkMatch[1], 10) : 1;
+    return new Date(yr, 0, wk * 7).getTime();
+  }
+  return 0;
+}
+
+function getDepartureYear(s){
+  if(s.leftWeek){
+    const yrMatch = s.leftWeek.match(/\((\d{4})\)/) || s.leftWeek.match(/\b(20\d\d)\b/);
+    if(yrMatch) return yrMatch[1];
+  }
+  if(s.leftDate){
+    const yrMatch = s.leftDate.match(/\b(20\d\d)\b/);
+    if(yrMatch) return yrMatch[1];
+  }
+  return 'Previous Years';
+}
+
+// â”€â”€â”€ Sidebar Grouped by Shop (Active) or Departure Date (Past Employees) â”€â”€â”€
+function renderSidebar(){
+  const el=document.getElementById('sidebar');
+  if(isPortalMode){
+    el.style.display = 'none';
+    return;
+  }
+  el.style.display = 'flex';
+  
+  const searchInput=document.getElementById('searchBox');
+  let q=(searchInput.value||'').trim().toLowerCase();
+  // Browsers sometimes autofill a manager email into the staff search box.
+  if(q.includes('@')){searchInput.value='';q='';}
+  
+  const activeStaffList = BASE.staff.filter(function(s){ return s.status !== 'inactive'; });
+  const inactiveStaffList = BASE.staff.filter(function(s){ return s.status === 'inactive'; });
+  const newStaffList = activeStaffList.filter(function(s){
+    const start = parseLocalDate(s.startDate);
+    return start && String(start.getFullYear()) === String(activeYear);
+  });
+  
+  document.getElementById('sbActiveCount').textContent = activeStaffList.length;
+  document.getElementById('sbNewCount').textContent = newStaffList.length;
+  document.getElementById('sbInactiveCount').textContent = inactiveStaffList.length;
+  
+  const contentEl = document.getElementById('sidebarContent');
+  contentEl.innerHTML = '';
+  
+  if(currentSidebarTab === 'active' || currentSidebarTab === 'new'){
+    const shownStaff = currentSidebarTab === 'new' ? newStaffList : activeStaffList;
+    // ACTIVE / NEW STAFF: grouped by store, so same names in different stores stay distinct.
+    if(!shownStaff.length){
+      contentEl.innerHTML = '<div style="padding:24px 16px;text-align:center;color:var(--tx3);font-size:.76rem">No '+(currentSidebarTab === 'new' ? 'new staff for '+activeYear : 'active staff')+'</div>';
+      return;
+    }
+    
+    const shopOrder = ['Maynooth', 'Newbridge', 'Portlaoise', 'Tullamore', 'Mullingar', 'Kilkenny', 'Thurles', 'Arklow', 'Limerick', 'Tralee', 'Killarney', 'Letterkenny', 'Clonmel', 'Dun Laoghaire', 'Sligo'];
+    const shopGroups = {};
+    shopOrder.forEach(function(sh){ shopGroups[sh] = []; });
+    
+    shownStaff.forEach(function(s){
+      const shopName = s.shop || s.location || 'Other';
+      if(!shopGroups[shopName]) shopGroups[shopName] = [];
+      if(q && !s.name.toLowerCase().includes(q) && !shopName.toLowerCase().includes(q)) return;
+      
+      const stats = getFullConnectedStats(s.id)[activeYear];
+      const hasData = stats.weeks.length > 0 || stats.opening !== 0 || stats.holLogs.length > 0;
+      const weeklyHrs = getStaffWeeklyHours(s.id);
+      
+      let badgeCls='zero', badgeTxt='â€“';
+      if(hasData){
+        if(stats.balance > 0){badgeCls='pos';badgeTxt=fmt1(stats.balance)+'h';}
+        else if(stats.balance < 0){badgeCls='neg';badgeTxt=fmt1(stats.balance)+'h';}
+        else{badgeCls='zero';badgeTxt='0.0h';}
+      }
+      
+      const div=document.createElement('div');
+      div.className='staff-item'+(s.id===activeSid?' active':'');
+      div.innerHTML='<div class="si-avatar" style="background:'+avatarColor(s.id)+'">' + initials(s.name) + '</div>'
+        +'<div class="si-info"><div class="si-name">'+s.name+'</div><div class="si-sub"><span>'+shopName+'</span><span class="shift-tag">'+weeklyHrs+'h/wk</span>'+(currentSidebarTab === 'new' ? '<span class="shift-tag">New: '+formatLocalDate(parseLocalDate(s.startDate))+'</span>' : '')+'</div></div>'
+        +(hasData?'<span class="si-badge '+badgeCls+'">'+badgeTxt+'</span>':'');
+      div.addEventListener('click',function(){activeSid=s.id;editingWeekIdx=null;editingHolId=null;editingSickId=null;renderAll();});
+      shopGroups[shopName].push(div);
+    });
+    
+    Object.keys(shopGroups).forEach(function(shop){
+      const items = shopGroups[shop];
+      if(!items.length) return;
+      const hd=document.createElement('div');hd.className='grp-hd';
+      hd.innerHTML='<span>'+shop+'</span><span class="grp-count">'+items.length+' staff</span>';
+      contentEl.appendChild(hd);
+      items.forEach(function(d){contentEl.appendChild(d);});
+    });
+    
+  } else {
+    // ðŸŒŸ PAST EMPLOYEES: Sorted Strictly From Newest to Oldest Departure ðŸŒŸ
+    if(!inactiveStaffList.length){
+      contentEl.innerHTML = '<div style="padding:24px 16px;text-align:center;color:var(--tx3);font-size:.76rem">No past employees</div>';
+      return;
+    }
+    
+    // Sort all past employees from NEWEST departure to OLDEST departure
+    const sortedInactive = inactiveStaffList.slice().sort(function(a, b){
+      return parseDepartureTimestamp(b) - parseDepartureTimestamp(a);
+    });
+    
+    // Group into departure periods (e.g. 2026, 2024, 2023, 2022, 2020)
+    const yearGroups = {};
+    const yearOrder = [];
+    
+    sortedInactive.forEach(function(s){
+      const shopName = s.shop || s.location || 'Other';
+      if(q && !s.name.toLowerCase().includes(q) && !shopName.toLowerCase().includes(q) && !(s.leftWeek||'').toLowerCase().includes(q)) return;
+      
+      const yrGroup = getDepartureYear(s) + ' Departures';
+      if(!yearGroups[yrGroup]){
+        yearGroups[yrGroup] = [];
+        yearOrder.push(yrGroup);
+      }
+      
+      const stats = getFullConnectedStats(s.id)[activeYear];
+      const weeklyHrs = getStaffWeeklyHours(s.id);
+      
+      const leftLabel = s.leftDate ? s.leftDate : (s.leftWeek ? s.leftWeek : 'Left');
+      
+      const div=document.createElement('div');
+      div.className='staff-item'+(s.id===activeSid?' active':'');
+      div.innerHTML='<div class="si-avatar" style="background:#64748b">' + initials(s.name) + '</div>'
+        +'<div class="si-info"><div class="si-name">'+s.name+'</div><div class="si-sub"><span>'+shopName+'</span><span class="inactive-tag" title="Left: '+(s.leftWeek||'')+' ('+(s.leftDate||'')+')">&#128683; '+(s.leftWeek ? s.leftWeek.split(' ')[0] + ' ' + (s.leftWeek.split(' ')[1]||'') : leftLabel)+'</span></div></div>'
+        +'<span class="si-badge zero" style="font-size:.6rem">'+(s.leftDate ? s.leftDate.split('/').slice(0,2).join('/') : '')+'</span>';
+      div.addEventListener('click',function(){activeSid=s.id;editingWeekIdx=null;editingHolId=null;editingSickId=null;renderAll();});
+      yearGroups[yrGroup].push(div);
+    });
+    
+    yearOrder.forEach(function(yrGroup){
+      const items = yearGroups[yrGroup];
+      if(!items || !items.length) return;
+      const hd=document.createElement('div');hd.className='grp-hd';
+      hd.style.color = '#b91c1c';
+      hd.innerHTML='<span>&#128197; '+yrGroup+'</span><span class="grp-count">'+items.length+' former</span>';
+      contentEl.appendChild(hd);
+      items.forEach(function(d){contentEl.appendChild(d);});
+    });
+  }
+}
+
+// Sidebar Tabs switcher
+document.getElementById('sbTabActive').addEventListener('click', function(){
+  currentSidebarTab = 'active';
+  document.getElementById('sbTabActive').classList.add('active');
+  document.getElementById('sbTabNew').classList.remove('active');
+  document.getElementById('sbTabInactive').classList.remove('active');
+  renderSidebar();
+});
+document.getElementById('sbTabNew').addEventListener('click', function(){
+  currentSidebarTab = 'new';
+  document.getElementById('sbTabNew').classList.add('active');
+  document.getElementById('sbTabActive').classList.remove('active');
+  document.getElementById('sbTabInactive').classList.remove('active');
+  renderSidebar();
+});
+document.getElementById('sbTabInactive').addEventListener('click', function(){
+  currentSidebarTab = 'inactive';
+  document.getElementById('sbTabInactive').classList.add('active');
+  document.getElementById('sbTabActive').classList.remove('active');
+  document.getElementById('sbTabNew').classList.remove('active');
+  renderSidebar();
+});
+
+// â”€â”€â”€ Main View â”€â”€â”€
+
+// Historical source: verified 2023 starting figures, worked hours and pay deductions feed 2024 carry-forward only for source-matched staff.
+function renderHistoricalArchive(){
+ const el=document.getElementById('main');el.replaceChildren();
+ const card=document.createElement('section');card.className='card';card.style='padding:24px;max-width:940px;margin:32px auto';
+ const title=document.createElement('h2');title.textContent='Before 2024 — historical records';card.appendChild(title);
+ const intro=document.createElement('p');intro.style='color:var(--tx3);font-size:.85rem';intro.textContent='For confirmed 2023 source matches: the September opening plus 8% of recorded 2023 work, minus dated holiday pay after the source date, is the 2024 starting amount. Missing source figures remain unverified.';card.appendChild(intro);
+ const historical=(BASE.basePre2024||{})[activeSid];
+ if(!activeSid||!historical){
+  const p=document.createElement('p');
+  p.textContent=HISTORICAL_REVIEW_STAFF_IDS.has(activeSid)
+   ? 'Earlier payroll history has been requested for this employee, but the available source does not establish a complete 2023 worked-hours or opening-balance record. No missing hours are treated as zero.'
+   : 'No earlier source record is linked to this employee.';
+  card.appendChild(p);el.appendChild(card);return;
+ }
+ const info=document.createElement('p');info.style='font-size:.85rem';info.textContent='Source: '+historical.source+' · Snapshot date: '+historical.asOfDate+' · Source status: '+(historical.sourceStatus||'not verified');card.appendChild(info);
+ const balance=document.createElement('p');balance.style='font-size:1rem;font-weight:700';balance.textContent=(String(historical.sourceStatus||'').startsWith('RECONSTRUCTED')?'Payroll-derived hours at (payout may be unverified) ':'Reported available hours at ')+historical.asOfDate+': '+(historical.availableAtDateHours==null?'Not established':Number(historical.availableAtDateHours).toFixed(2)+' hours');card.appendChild(balance);
+ const beforeSnapshotHours=Number(historical.workedHoursBeforeSnapshot||0);
+ if(beforeSnapshotHours){
+  const before=document.createElement('p');
+  before.style='margin:12px 0;font-size:.88rem;font-weight:650';
+  before.textContent='2023 recorded worked hours before 18 September: '+beforeSnapshotHours.toFixed(2)+' h'+(historical.workedWeeksBeforeSnapshot?' ('+historical.workedWeeksBeforeSnapshot+' source weeks)':'');
+  card.appendChild(before);
+ }
+ const sourceNote=document.createElement('p');sourceNote.style='color:var(--tx3);font-size:.85rem;margin-bottom:10px';
+ sourceNote.textContent=historical.sourceBasis||historical.note||'The available source does not quantify all earlier worked hours. Undocumented salary-rate rows are not treated as worked hours.';
+ card.appendChild(sourceNote);
+ const salaryRows=historical.salaryPayrollRows||[];
+ if(salaryRows.length){
+   const heading=document.createElement('h3');heading.textContent='Dated salary payroll records ('+salaryRows.length+' source rows)';heading.style.marginTop='18px';card.appendChild(heading);
+   const context=document.createElement('p');context.style='font-size:.84rem;color:var(--tx3);margin:8px 0';
+   context.textContent='40 appears in the source rate/contract column; the Total hrs worked field is blank. These are visible source references, NOT 40 confirmed worked hours or 0 worked hours.';
+   card.appendChild(context);
+   const table=document.createElement('table');table.style='width:100%;border-collapse:collapse;font-size:.8rem';
+   const header=document.createElement('tr');
+   for(const title of ['Week starting','Rate / contract reference','Actual worked hours','Source row']){const th=document.createElement('th');th.textContent=title;th.style='padding:7px;border-bottom:1px solid var(--bd);text-align:left';header.appendChild(th)}
+   table.appendChild(header);
+   for(const source of salaryRows){const tr=document.createElement('tr');
+     for(const value of [source.weekStart,source.rateColumn||source.contractReferenceHours,'Not stated',source.sourceRow]){const td=document.createElement('td');td.textContent=String(value??'');td.style='padding:7px;border-bottom:1px solid var(--bd)';tr.appendChild(td)}
+     table.appendChild(tr);
+   }
+   const area=document.createElement('div');area.style='overflow-x:auto';area.appendChild(table);card.appendChild(area);
+ }
+ const rows=historical.workedWeeks2023||[];
+ const h=document.createElement('h3');h.textContent='Recorded working weeks in 2023';card.appendChild(h);
+ if(!rows.length){const x=document.createElement('p');x.textContent='No 2023 working weeks in the available source.';card.appendChild(x);}else{
+  const table=document.createElement('table');table.style='width:100%;border-collapse:collapse;font-size:.8rem';
+  const thead=document.createElement('thead');const header=document.createElement('tr');for(const name of ['Week starting','Worked hours']){const th=document.createElement('th');th.textContent=name;th.style='text-align:left;padding:8px;border-bottom:1px solid var(--bd)';header.appendChild(th)}thead.appendChild(header);table.appendChild(thead);
+  const tbody=document.createElement('tbody');for(const entry of rows){const tr=document.createElement('tr');for(const v of [entry.weekStart,Number(entry.workedHours).toFixed(2)]){const td=document.createElement('td');td.textContent=v;td.style='padding:7px;border-bottom:1px solid var(--bd)';tr.appendChild(td)}tbody.appendChild(tr)}table.appendChild(tbody);card.appendChild(table);
+ }
+ const historicalPay=getStaffHolidayLogs(activeSid,'2023');
+ const earned2023=Math.round(rows.reduce(function(sum,w){return sum+(Number(w.workedHours)||0);},0)*8)/100;
+ const deducted2023=historicalPay.reduce(function(sum,h){return sum+(Number(h.hours)||0);},0);
+ const payTitle=document.createElement('h3');payTitle.textContent='Holiday pay deducted after 18 September 2023';payTitle.style.marginTop='18px';card.appendChild(payTitle);
+ if(!historicalPay.length){const empty=document.createElement('p');empty.textContent='No 2023 post-opening holiday-pay entry linked to this employee.';card.appendChild(empty);}
+ else{
+  const table=document.createElement('table');table.style='width:100%;border-collapse:collapse;font-size:.8rem';
+  const head=document.createElement('tr');for(const label of ['Week','Holiday pay hours','Source note']){const th=document.createElement('th');th.textContent=label;th.style='text-align:left;padding:8px;border-bottom:1px solid var(--bd)';head.appendChild(th);}table.appendChild(head);
+  for(const e of historicalPay){const row=document.createElement('tr');for(const v of [e.date,Number(e.hours).toFixed(2),e.note||'Payroll holiday pay']){const cell=document.createElement('td');cell.textContent=String(v);cell.style='padding:7px;border-bottom:1px solid var(--bd)';row.appendChild(cell);}table.appendChild(row);}
+  card.appendChild(table);
+ }
+ const summary=document.createElement('p');summary.style='margin-top:14px;font-weight:700';
+ const matched=['MANAGER_CONFIRMED_SOURCE_2023','RECONSTRUCTED_FROM_2023_WORKED_HOURS'].includes(historical.sourceStatus) && historical.availableAtDateHours!=null;
+ summary.textContent=matched
+  ? '2024 opening: '+Number(historical.availableAtDateHours).toFixed(2)+' h (September 2023 source) + '+earned2023.toFixed(2)+' h (2023 earned) − '+deducted2023.toFixed(2)+' h (2023 holiday pay) = '+(Number(historical.availableAtDateHours)+earned2023-deducted2023).toFixed(2)+' h'
+  : (historical.payoutReviewRequired ? '2023 work is evidenced, but final holiday payout is unverified; the computed source total is not a confirmed unpaid balance.' : 'No confirmed 2023 starting balance. Later-year totals require independent source review.');
+ card.appendChild(summary);
+ el.appendChild(card);
+}
+
+function renderMain(){
+  if (showPre2024Archive) {renderHistoricalArchive();return;}
+  const el=document.getElementById('main');
+  if(!activeSid){
+    el.innerHTML='<div class="empty-state" style="padding:40px;text-align:center"><div style="font-size:2rem;margin-bottom:8px">&#128197;</div><div style="font-size:1.1rem;font-weight:800;color:var(--tx)">Select a staff member</div><div style="font-size:.8rem;color:var(--tx3);margin-top:4px">Choose from the sidebar to view holiday, worked hours and sick details across 2024, 2025 &amp; 2026</div></div>';
+    return;
+  }
+  const staff=BASE.staff.find(function(s){return s.id===activeSid;});
+  if(!staff){el.innerHTML='';return;}
+  
+  const connectedStats = getFullConnectedStats(activeSid);
+  const curStats = connectedStats[activeYear];
+  const dailyHrs = curStats.dailyHours;
+  const weeklyHrs = dailyHrs * 5;
+  const sickAllowance = curStats.sickAllowance;
+  const historicalOpening=(BASE.basePre2024||{})[staff.id]||{};
+  const sourceStatus=historicalOpening.sourceStatus||'';
+  const verifiedHistoricalOpening=sourceStatus==='MANAGER_CONFIRMED_SOURCE_2023'||sourceStatus==='RECONSTRUCTED_FROM_2023_WORKED_HOURS';
+  const joinedDate=staff.startDate ? parseLocalDate(staff.startDate) : null;
+  const requiresHistoricalVerification=Boolean(joinedDate && joinedDate < new Date(2023,8,18) && !verifiedHistoricalOpening);
+  // These three salaried profiles need a source-specific explanation instead of
+  // incorrectly implying that an imported annual opening is an original 2023 snapshot.
+  const specialHistoryNote=staff.id==='s1'
+    ? 'Osama: 2023 opening not yet reconstructed. Earlier salary-paid payroll rows have no confirmed worked-hours value. The saved annual carry-forward is retained, but the total is provisional until earlier work and holiday-pay records are confirmed.'
+    : staff.id==='s2'
+    ? 'Rana Abdullah: September 2023 opening is not recorded. Earlier payroll has rate-only entries without reliably stated worked hours. The current tracker balance is provisional; no new hours have been assumed.'
+    : staff.id==='s8'
+    ? 'Ibrar: historical 2023 accrual reconstructed from matched payroll (1,200 worked hours before 18 September and 600 afterwards). No extra 2024 or 2025 opening credit is added.'
+    : '';
+
+  
+  const balance = curStats.balance;
+  const balDays = curStats.days;
+  const breakdown = curStats.breakdown;
+  const sickPct = Math.min(100, Math.round(curStats.sickUsed / sickAllowance * 100));
+  
+  let balColor='var(--gr)';
+  if(balance<0) balColor='var(--rd)';
+  else if(balance< (dailyHrs * 2)) balColor='var(--am)';
+  
+  const isInactive = staff.status === 'inactive';
+  const hasProfileBankHolidays = PROFILE_BANK_HOLIDAY_STAFF_IDS.has(staff.id) && profileBankHolidayRows(staff.id).length > 0;
+  const profileBankHolidaysVisible = !!profileBankHolidayVisibility[staff.id];
+  const bankHolidayDates = hasProfileBankHolidays ? profileBankHolidayRows(staff.id) : [];
+  const bankHolidayInclusions = hasProfileBankHolidays ? getBankHolidayInclusions(staff.id) : {};
+  const bankHolidayYearsThroughActive = hasProfileBankHolidays ? BANK_HOLIDAY_SUMMARY_YEARS.filter(function(year){ return year<=activeYear; }) : [];
+  const bankHolidayCreditsByYear = bankHolidayYearsThroughActive.map(function(year){ return getBankHolidayYearCredit(staff.id,year); });
+  const bankHolidayDatesEligible = bankHolidayCreditsByYear.reduce(function(total,credit){ return total+credit.eligible; },0);
+  const bankHolidayDatesIncluded = bankHolidayCreditsByYear.reduce(function(total,credit){ return total+credit.creditedDates; },0);
+  const bankHolidayCreditHours = bankHolidayCreditsByYear.reduce(function(total,credit){ return total+credit.creditHours; },0);
+  const bankHolidayDatesExcluded = bankHolidayCreditsByYear.reduce(function(total,credit){ return total+credit.excluded; },0);
+  const bankHolidayToggleButtons = bankHolidayYearsThroughActive.map(function(year){
+    const included=Boolean(bankHolidayInclusions[year]);
+    const credit=getBankHolidayYearCredit(staff.id,year);
+    const disabled=isPortalMode ? ' disabled' : '';
+    const excludedText=credit.excluded ? ' ('+credit.excluded+' taken)' : '';
+    return '<button class="btn '+(included ? 'btn-gr' : 'btn-rd')+'" data-profile-bank-year-toggle="'+year+'" title="'+(included ? 'Remove' : 'Add')+' '+year+' eligible bank holidays from the balance" style="padding:4px 7px;font-size:.65rem"'+disabled+'>'+(included ? '&#10004; ' : '&#43; ')+year+' · '+credit.eligible+'</button>'+(excludedText ? '<span style="font-size:.58rem;color:var(--rd);font-weight:700">'+excludedText+'</span>' : '');
+  }).join('');
+  const finalPayNeedsReview = staff.finalHolidayPayStatus === 'review';
+  const holidayPayNeedsReview = staff.holidayPayStatus === 'review';
+  const payReviewText = finalPayNeedsReview ? 'Final holiday pay' : 'Holiday pay';
+  const payReviewNote = finalPayNeedsReview ? staff.finalHolidayPayNote : staff.holidayPayNote;
+  const missingPeriods = isInactive ? [] : getMissingRecordedPeriods(activeSid, activeYear);
+  const missingPeriodText = missingPeriods.slice(0, 3).map(function(period){ return period.label; }).join(' • ');
+  
+  // Smart next week auto-suggestion for this employee
+  const nextWk = getNextWeekSuggestion(activeYear, activeSid);
+  
+  el.innerHTML=
+    '<div class="portal-container">'
+    
+    // Inactive banner if staff is marked former/inactive
+    +(isInactive ? 
+      '<div class="inactive-banner">'
+      +'<div>&#9888; <strong>Former Staff Member (Inactive)</strong> &bull; '
+      +(staff.leftWeek ? 'Stopped Working: <strong>' + staff.leftWeek + '</strong> ' : '')
+      +(staff.leftDate ? ' (Date: ' + staff.leftDate + ') &bull; ' : '&bull; ')
+      +'All historical records &amp; balances are preserved.</div>'
+      +(!isPortalMode ? '<button class="btn btn-gr" id="reactivateStaffBtn">&#128260; Reactivate Staff Member</button>' : '')
+      +'</div>' : '')
+    +((finalPayNeedsReview || holidayPayNeedsReview) ?
+      '<div class="inactive-banner" style="background:#fffbeb;border-color:#fde68a;color:#92400e">'
+      +'<div>&#128176; <strong>'+payReviewText+' review required.</strong> Remaining '+activeYear+' balance: <strong>'+fmt1(balance)+' hrs</strong>'
+      +(payReviewNote ? ' &bull; '+payReviewNote : '')
+      +'</div>'
+      +(!isPortalMode ? '<button class="btn btn-am" id="markHolidayPayPaidBtn">Mark reviewed / paid</button>' : '')
+      +'</div>' : '')
+    +(missingPeriods.length ?
+      '<div class="inactive-banner" style="background:#fff7ed;border-color:#fdba74;color:#9a3412">'
+      +'<div>&#9888; <strong>'+missingPeriods.length+' worked-hours period'+(missingPeriods.length===1?' is':'s are')+' missing.</strong> '
+      +missingPeriodText+(missingPeriods.length>3?' • and '+(missingPeriods.length-3)+' more':'')
+      +'. Add the correct hours, or record 0 hours when no work was done.</div>'
+      +'</div>' : '')
+    
+    // Portal Header Banner
+    +'<div class="portal-header">'
+    +'<div class="portal-profile">'
+    +'<div class="portal-avatar" style="background:'+avatarColor(staff.id)+'">'
+    +initials(staff.name)
+    +'</div>'
+    +'<div>'
+    +'<div class="portal-name">'+staff.name+'</div>'
+    +'<div class="portal-sub">'
+    +'<span class="portal-shop-badge">'+(staff.shop || staff.location || 'IDFL')+' Shop</span>'
+    +'<span class="portal-shift-badge">&#9200; '+weeklyHrs+' hrs/week ('+dailyHrs+'h/day)</span>'
+    +'<span>Started: <strong id="startDisplay">'+(staff.startDate||'<em style="color:var(--am)">On Record</em>')+'</strong></span>'
+    +(!isPortalMode ? ' <button class="start-edit-btn" id="startEditBtn" style="background:none;border:none;color:var(--ac);cursor:pointer;font-weight:700;font-size:.74rem">Edit</button>' : '')
+    +(staff.leftDate ? '<span>&bull; Stopped: <strong style="color:var(--rd)">'+staff.leftDate+'</strong></span>' : '')
+    +'</div>'
+    +'</div>'
+    +'</div>'
+    +'<div class="profile-actions" style="display:flex;gap:8px;flex-wrap:wrap">'
+    +(hasProfileBankHolidays ? '<button class="btn btn-gr" id="staffBankHolidaysBtn" title="Show this staff member\'s bank-holiday dates">&#127974; '+(profileBankHolidaysVisible?'Hide':'View')+' Bank Holidays ('+profileBankHolidayRows(staff.id).length+')</button>' : '')
+    +'<button class="btn btn-pk" id="staffPdfBtn" title="Export Official PDF Statement">&#128196; PDF Statement</button>'
+    +(!isPortalMode ? '<button class="btn btn-pu" id="shareBtn">&#128279; Share / Link</button>' : '')
+    +(!isPortalMode && !isInactive ? '<button class="btn btn-rd" id="deactivateStaffBtn" title="Move to Former Staff">&#128683; Set as Former Staff</button>' : '')
+    +(isPortalMode ? '<button class="btn btn-ghost" id="bookmarkBtn">&#128241; Save to Phone</button>' : '')
+    +'</div>'
+    +'</div>'
+    +(hasProfileBankHolidays ? '<div id="staffBankHolidaysPanel"></div>' : '')
+    
+    // ðŸŒŸ HERO STATS: CENTERED BIG AVAILABLE HOLIDAYS (WITH EXACT WEEKS + DAYS + HOURS) ðŸŒŸ
+    +'<div class="hero-center-wrap">'
+    // Center Big Card
+    +'<div class="hero-card hero-primary-center">'
+    +'<div class="hero-title">&#127958; AVAILABLE HOLIDAY BALANCE ('+activeYear+')</div>'
+    +'<div class="hero-val-big" style="color:'+balColor+'">'+fmt1(balance)+' hrs'+((curStats.bankHolidayCredit > 0 && !curStats.bankDatesSeparate) ? '<span title="Includes +'+fmt1(curStats.bankHolidayCredit)+' hours in selected bank-holiday credits" aria-label="Bank-holiday credit included" style="color:#15803d;font-size:.36em;vertical-align:super;margin-left:7px">&#9679;</span>' : '')+'</div>'
+    +'<div class="hero-sub-big" style="color:'+balColor+'">'+fmt1(balDays)+' working days</div>'
+    +(balance > 0 ? '<div class="hero-weeks-badge">&#128197; Equivalent to: <strong>'+breakdown.weeksText+'</strong></div>' : '')
+    +'<div class="hero-desc">Calculated at '+weeklyHrs+' hrs / full week ('+dailyHrs+' hrs / working day). Recorded tracker balance; earlier carry-over and public-holiday entitlements require verification.</div>'
+    +(specialHistoryNote?'<div class="hero-desc" style="color:'+(verifiedHistoricalOpening?'#15803d':'#b45309')+';font-weight:700;margin-top:8px">'+specialHistoryNote+'</div>':(requiresHistoricalVerification?'<div class="hero-desc" style="color:#b45309;font-weight:800;margin-top:8px">&#9888; Earlier holiday opening not yet verified. Historical payroll evidence or final payments remain to be reconciled; the tracker balance is provisional.</div>':''))
+    +'<div class="hero-breakdown-grid'+(hasProfileBankHolidays ? ' with-bank-holidays' : '')+'">'
+    +'<div class="hero-b-col"><span>'+(((BASE.basePre2024||{})[staff.id]||{}).sourceStatus ? (activeYear==='2024' ? '2023 opening + earned in 2023' : 'Previous-year closing carried forward') : 'Recorded opening (source not yet matched)')+'</span><strong>'+fmt1(curStats.opening)+' hrs</strong></div>'
+    +'<div class="hero-b-col"><span>Earned (8% of '+fmt1(curStats.totalWorked)+'h)</span><strong style="color:var(--gr)">+'+fmt1(curStats.earned)+' hrs</strong></div>'
+    +'<div class="hero-b-col"><span>Holidays taken ('+activeYear+')</span><strong style="color:var(--am)">-'+fmt1(curStats.holTaken)+' hrs</strong></div>'
+    +(hasProfileBankHolidays ? '<div class="hero-b-col"><span>Bank Holidays (2024–'+activeYear+'; '+(curStats.bankDatesSeparate?'separate':'carried forward')+')</span><strong style="color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">'+bankHolidayDatesIncluded+' day'+(bankHolidayDatesIncluded===1?'':'s')+'</strong><small style="font-size:.68rem;font-weight:700;color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">+'+(curStats.bankDatesSeparate?'Not added to balance':'+'+fmt1(bankHolidayCreditHours)+' hrs')+' &bull; '+bankHolidayDatesIncluded+' of '+bankHolidayDatesEligible+' eligible from 2024'+(bankHolidayDatesExcluded ? ' ('+bankHolidayDatesExcluded+' taken)' : '')+'</smal
+l>'
+      +'<div style="font-size:.64rem;color:var(--tx2);margin-top:3px">'+(curStats.bankDatesSeparate?'These bank-holiday dates are NOT included in the available hours.':'Green dot beside balance = these credits included')+'</div>'+'<div style="display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin-top:5px">'+bankHolidayToggleButtons+'</div>'
+      +'</div>' : '')
+    +'</div>'
+    +'</div>'
+    
+    // 2 Sub Cards Underneath
+    +'<div class="hero-sub-grid">'
+    // Sub Card 1: Sick Allowance (35h for everyone)
+    +'<div class="hero-card">'
+    +'<div class="hero-title" style="justify-content:flex-start">&#127973; SICK LEAVE ALLOWANCE ('+activeYear+')</div>'
+    +'<div class="hero-val" style="color:'+(curStats.sickRemaining>0?'var(--pk)':'var(--rd)')+'">'+fmt1(curStats.sickRemaining)+' hrs</div>'
+    +'<div class="hero-sub" style="color:'+(curStats.sickRemaining>0?'var(--pk)':'var(--rd)')+'">'+fmt1(curStats.sickRemaining/dailyHrs)+' days remaining</div>'
+    +'<div class="progress-wrap">'
+    +'<div class="progress-labels"><span>'+fmt1(curStats.sickUsed)+' hrs used</span><span>35.0 hrs annual allowance</span></div>'
+    +'<div class="progress-track"><div class="progress-fill '+(curStats.sickUsed>35?'rd':'pk')+'" style="width:'+sickPct+'%"></div></div>'
+    +'</div>'
+    +'<div class="hero-breakdown">'
+    +'<div class="hero-breakdown-row"><span>Annual Company Allowance</span><strong>35.0 hrs (All Staff)</strong></div>'
+    +'<div class="hero-breakdown-row"><span>Used in '+activeYear+'</span><strong style="color:var(--rd)">'+fmt1(curStats.sickUsed)+' hrs</strong></div>'
+    +'</div>'
+    +'</div>'
+    
+    // Sub Card 2: Worked Hours
+    +'<div class="hero-card">'
+    +'<div class="hero-title" style="justify-content:flex-start">&#128197; WORKED HOURS ('+activeYear+')</div>'
+    +'<div class="hero-val" style="color:var(--ac)">'+fmt1(curStats.totalWorked)+' hrs</div>'
+    +'<div class="hero-sub" style="color:var(--tx2)">'+curStats.weeks.length+' recorded periods</div>'
+    +'<div class="hero-desc">Standard shift: '+weeklyHrs+'h/week &bull; Accrues 8% holiday entitlement</div>'
+    +'<div class="hero-breakdown">'
+    +'<div class="hero-breakdown-row"><span>Standard Full Week</span><strong>'+weeklyHrs+' hrs ('+dailyHrs+'h/day)</strong></div>'
+    +'<div class="hero-breakdown-row"><span>Holiday Hours Earned</span><strong style="color:var(--gr)">+'+fmt1(curStats.earned)+' hrs</strong></div>'
+    +'</div>'
+    +'</div>'
+    +'</div>'
+    +'</div>'
+    
+    // ðŸŒŸ MAIN TWO-COLUMN WORKED HOURS & LOGS SECTION (ABOVE FUTURE ESTIMATOR) ðŸŒŸ
+    +'<div class="detail-grid">'
+    // Left: Weeks Worked Breakdown (with auto-consecutive week calculation)
+    +'<div class="card">'
+    +'<div class="card-hd"><h3>&#128197; Hours Worked Breakdown ('+activeYear+')</h3><span class="card-sub">'+curStats.weeks.length+' periods &bull; '+fmt1(curStats.totalWorked)+' hrs</span></div>'
+    +'<div class="weeks-wrap"><table class="weeks"><thead><tr><th>Week Number &amp; Date Range</th><th class="num">Hours Worked</th>'+(!isPortalMode?'<th class="act"></th>':'')+'</tr></thead><tbody id="weeksTbody"></tbody></table></div>'
+    +(!isPortalMode && !isInactive ? '<div class="add-week-form">'
+    +'<input class="lbl" type="text" id="newWkLabel" value="'+nextWk.label+'" placeholder="Period label">'
+    +'<input class="hrs" type="number" id="newWkHrs" min="0" step="0.5" value="'+weeklyHrs+'" placeholder="Hrs">'
+    +'<button class="btn btn-ac" id="addWkBtn">&#43; Add Week '+nextWk.weekNum+'</button></div>' : '')
+    +'</div>'
+    
+    // Right: Editable Holidays & Sick Logs
+    +'<div style="min-width:0;display:flex;flex-direction:column;gap:16px">'
+    // Editable Holiday Log Card
+    +'<div class="card">'
+    +'<div class="card-hd"><h3>&#128198; Holidays Taken Log ('+activeYear+')</h3><span class="card-sub">'+curStats.holLogs.length+' records &bull; -'+fmt1(curStats.holTaken)+' hrs</span></div>'
+    +'<div class="log-list" id="holLogList"></div>'
+    +(!isPortalMode ? '<div class="add-log-form">'
+    +'<input type="date" id="holDate"><input type="number" id="holHrs" min="0" step="0.5" placeholder="'+dailyHrs+'">'
+    +'<input type="text" id="holNote" placeholder="Note / Reason"><button class="btn btn-am" id="addHolBtn">Add</button></div>' : '')
+    +'</div>'
+    
+    // Editable Sick Log Card
+    +'<div class="card">'
+    +'<div class="card-hd"><h3>&#127973; Sick Days Taken ('+activeYear+')</h3><span class="card-sub">'+curStats.sickLogs.length+' records &bull; '+fmt1(curStats.sickUsed)+' hrs</span></div>'
+    +'<div class="log-list" id="sickLogList"></div>'
+    +(!isPortalMode ? '<div class="add-log-form">'
+    +'<input type="date" id="sickDate"><input type="number" id="sickHrs" min="0" step="0.5" placeholder="'+dailyHrs+'">'
+    +'<input type="text" id="sickNote" placeholder="Note / Details"><button class="btn btn-pk" id="addSickBtn">Add</button></div>' : '')
+    +'</div>'
+    +'</div>'
+    +'</div>'
+    
+    // ðŸŒŸ BOTTOM SECONDARY: CALENDAR ESTIMATOR & FUTURE PROJECTION (ACTIVE STAFF ONLY) ðŸŒŸ
+    +(!isInactive ? 
+      '<div class="estimator-card" id="holidayEstimatorWidget">'
+      +'<div class="est-hd">'
+      +'<div class="est-title">&#128197; Future Holiday Estimator &amp; Calendar Projection <span class="est-badge">Planning Tool</span></div>'
+      +'<div style="font-size:.74rem;color:var(--tx2)">Select a target milestone below to see your estimated available holiday balance if you work '+weeklyHrs+'h/week</div>'
+      +'</div>'
+      
+      +'<div class="est-presets">'
+      +'<span style="font-size:.72rem;color:var(--tx3);align-self:center;margin-right:4px">Quick Milestone:</span>'
+      +'<button class="preset-btn" data-w="2">+2 Weeks</button>'
+      +'<button class="preset-btn" data-w="4">+1 Month (4 wks)</button>'
+      +'<button class="preset-btn active" data-w="8">+2 Months (8 wks)</button>'
+      +'<button class="preset-btn" data-w="12">+3 Months (12 wks)</button>'
+      +'<button class="preset-btn" data-w="18">End of 2026 (Dec)</button>'
+      +'</div>'
+      
+      +'<div class="est-target-highlight" id="estTargetHighlight"></div>'
+      
+      +'<div style="margin-bottom:8px;font-size:.72rem;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.5px">&#128197; Week-by-Week Projection Schedule (Click any future week below to inspect):</div>'
+      +'<div class="est-cal-wrap">'
+      +'<table class="est-cal-table">'
+      +'<thead>'
+      +'<tr>'
+      +'<th style="width:34%">Calendar Week &amp; Period</th>'
+      +'<th style="width:20%">Weekly Worked</th>'
+      +'<th style="width:20%">Weekly Accrued</th>'
+      +'<th style="width:26%;text-align:right">Projected Balance</th>'
+      +'</tr>'
+      +'</thead>'
+      +'<tbody id="estCalTbody"></tbody>'
+      +'</table>'
+      +'</div>'
+      +'</div>'
+    : '')
+    
+    +'</div>';
+
+  if(hasProfileBankHolidays){
+    document.getElementById('staffBankHolidaysBtn').addEventListener('click',function(){
+      profileBankHolidayVisibility[staff.id] = !profileBankHolidaysVisible;
+      renderMain();
+    });
+    renderProfileBankHolidayPanel(staff.id);
+    if(!isPortalMode){
+      document.querySelectorAll('[data-profile-bank-year-toggle]').forEach(function(button){
+        button.addEventListener('click',function(){
+          toggleBankHolidayInclusion(staff.id,button.dataset.profileBankYearToggle);
+        });
+      });
+    }
+  }
+
+  // Weeks Table with Full Label & Hours Editing
+  const tbody=document.getElementById('weeksTbody');
+  if(curStats.weeks.length){
+    curStats.weeks.forEach(function(w,i){
+      const tr=document.createElement('tr');
+      if(editingWeekIdx === i && !isPortalMode){
+        tr.style.background='var(--sf3)';
+        tr.innerHTML = 
+          '<td style="padding:6px 10px"><input type="text" id="editWkLbl_'+i+'" value="'+(w.label||'').replace(/"/g, '&quot;')+'" style="width:100%;padding:5px 8px;font-size:.76rem;border:1px solid var(--ac);border-radius:6px;font-family:\'Outfit\',sans-serif;font-weight:700;background:#fff;color:var(--tx)"></td>'
+          + '<td style="padding:6px 10px;text-align:right"><input type="number" id="editWkHrs_'+i+'" value="' + w.hours + '" min="0" step="0.5" style="width:60px;padding:5px 6px;font-size:.76rem;border:1px solid var(--ac);border-radius:6px;font-family:\'JetBrains Mono\',monospace;text-align:right;font-weight:700;background:#fff;color:var(--tx)"></td>'
+          + '<td style="padding:6px 10px;text-align:right;white-space:nowrap">'
+          + '<button class="btn btn-gr" style="padding:4px 7px;font-size:.72rem" onclick="saveEditWeek('+i+')">&#10004;</button> '
+          + '<button class="btn btn-ghost" style="padding:4px 7px;font-size:.72rem" onclick="cancelEditWeek()">&#10006;</button> '
+          + '<button class="btn btn-rd" style="padding:4px 7px;font-size:.72rem" title="Delete Week" onclick="delWeek('+i+')">&#128465;</button>'
+          + '</td>';
+      } else {
+        tr.innerHTML='<td>'+w.label+'</td><td class="num">'+fmt1(w.hours)+'</td>'
+          +(!isPortalMode?'<td class="act"><button class="icon-btn" title="Edit Week (Label & Hours)" onclick="startEditWeek('+i+')">&#9998;</button></td>':'');
+      }
+      tbody.appendChild(tr);
+    });
+  } else {
+    tbody.innerHTML='<tr><td colspan="3" style="padding:24px;text-align:center;color:var(--tx3);font-size:.8rem">No entries recorded for '+activeYear+'</td></tr>';
+  }
+
+  // Editable Holiday Log Rendering
+  const holListEl=document.getElementById('holLogList');
+  if(curStats.holLogs.length){
+    curStats.holLogs.forEach(function(e){
+      if(editingHolId === e.id && !isPortalMode){
+        const editDiv=document.createElement('div');editDiv.className='log-edit-row';
+        editDiv.innerHTML='<input type="text" id="editHolDate_'+e.id+'" value="'+(e.date||'')+'" style="width:90px">'
+          +'<input type="number" id="editHolHrs_'+e.id+'" value="'+e.hours+'" step="0.5" min="0">'
+          +'<input type="text" id="editHolNote_'+e.id+'" value="'+(e.note||'').replace(/"/g, '&quot;')+'">'
+          +'<button class="btn btn-gr" style="padding:4px 8px" onclick="saveEditHol(\''+e.id+'\')">&#10004;</button>'
+          +'<button class="btn btn-ghost" style="padding:4px 8px" onclick="cancelEditHol()">&#10006;</button>';
+        holListEl.appendChild(editDiv);
+      } else {
+        const d=document.createElement('div');d.className='log-item';
+        d.innerHTML='<span class="log-date">'+(e.date||'')+'</span><span class="log-note" title="'+(e.note||'')+'">'+(e.note||'Holiday')+(e.excludeFromLeaveBalance?' <strong style="color:var(--gr)">(historical entry — not deducted)</strong>':'')+'</span><span class="log-hrs hol">'+(e.excludeFromLeaveBalance?'0.0':('-'+fmt1(e.hours)))+' hrs</span>'
+          +(!isPortalMode?'<div class="log-actions"><button class="log-btn" title="Edit Holiday" onclick="startEditHol(\''+e.id+'\')">&#9998;</button><button class="log-btn del" title="Delete" onclick="delHol(\''+e.id+'\')">&#128465;</button></div>':'');
+        holListEl.appendChild(d);
+      }
+    });
+  } else { holListEl.innerHTML='<div class="log-empty">No holidays taken in '+activeYear+'</div>'; }
+
+  // Editable Sick Log Rendering
+  const sickListEl=document.getElementById('sickLogList');
+  if(curStats.sickLogs.length){
+    curStats.sickLogs.forEach(function(e){
+      if(editingSickId === e.id && !isPortalMode){
+        const editDiv=document.createElement('div');editDiv.className='log-edit-row';
+        editDiv.innerHTML='<input type="text" id="editSickDate_'+e.id+'" value="'+(e.date||'')+'" style="width:90px">'
+          +'<input type="number" id="editSickHrs_'+e.id+'" value="'+e.hours+'" step="0.5" min="0">'
+          +'<input type="text" id="editSickNote_'+e.id+'" value="'+(e.note||'').replace(/"/g, '&quot;')+'">'
+          +'<button class="btn btn-gr" style="padding:4px 8px" onclick="saveEditSick(\''+e.id+'\')">&#10004;</button>'
+          +'<button class="btn btn-ghost" style="padding:4px 8px" onclick="cancelEditSick()">&#10006;</button>';
+        sickListEl.appendChild(editDiv);
+      } else {
+        const d=document.createElement('div');d.className='log-item';
+        d.innerHTML='<span class="log-date">'+(e.date||'')+'</span><span class="log-note" title="'+(e.note||'')+'">'+(e.note||'Sick')+(e.excludeFromSickAllowance?' (historical payroll request, not charged)':'')+'</span><span class="log-hrs sick">'+(e.excludeFromSickAllowance?'0.0':fmt1(e.hours))+' hrs</span>'
+          +(!isPortalMode?'<div class="log-actions"><button class="log-btn" title="Edit Sick Day" onclick="startEditSick(\''+e.id+'\')">&#9998;</button><button class="log-btn del" title="Delete" onclick="delSick(\''+e.id+'\')">&#128465;</button></div>':'');
+        sickListEl.appendChild(d);
+      }
+    });
+  } else { sickListEl.innerHTML='<div class="log-empty">No sick days logged for '+activeYear+'</div>'; }
+
+  // Render Calendar Estimator Schedule (Active Staff Only)
+  if(!isInactive) { renderCalendarEstimatorSchedule(); }
+
+  // Setup Presets Listeners
+  document.querySelectorAll('.preset-btn').forEach(function(b){
+    b.addEventListener('click', function(){
+      selectedTargetWeeksAhead = parseInt(b.dataset.w, 10);
+      document.querySelectorAll('.preset-btn').forEach(function(x){ x.classList.remove('active'); });
+      b.classList.add('active');
+      renderCalendarEstimatorSchedule();
+    });
+  });
+
+  if(!isPortalMode){
+    const newWkInp = document.getElementById('newWkLabel');
+    const addWkBtn = document.getElementById('addWkBtn');
+    if (newWkInp && addWkBtn) {
+      newWkInp.addEventListener('input', function() {
+        const val = newWkInp.value.trim();
+        const match = val.match(/Week\s*(\d+)/i) || val.match(/Period\s*(\d+)/i) || val.match(/^(\d+)/);
+        if (match) {
+          addWkBtn.innerHTML = '&#43; Add Week ' + match[1];
+        } else if (val) {
+          addWkBtn.innerHTML = '&#43; Add ' + (val.length > 15 ? val.substring(0, 15) + '...' : val);
+        } else {
+          addWkBtn.innerHTML = '&#43; Add Week';
+        }
+      });
+    }
+
+    if (addWkBtn) {
+      addWkBtn.addEventListener('click',function(){
+        const lbl = (newWkInp ? newWkInp.value : document.getElementById('newWkLabel').value).trim();
+        const hrs = parseFloat(document.getElementById('newWkHrs').value);
+        if(!lbl||isNaN(hrs)){toast('Enter a week date and hours','var(--rd)');return;}
+        const saved = addWeek(activeSid,activeYear,lbl,hrs);
+        if(saved.needsConfirmation){
+          const answer = window.confirm(saved.period.label+' already has '+fmt1(saved.previousHours)+' hours. Replace it with '+fmt1(saved.nextHours)+' hours?');
+          if(!answer) return;
+          const confirmed = addWeek(activeSid,activeYear,lbl,hrs,undefined,true);
+          if(confirmed.error){ toast(confirmed.error,'var(--rd)'); return; }
+          activeYear = confirmed.year;
+          toast('Existing week safely updated');renderAll();
+          return;
+        }
+        if(saved.error){toast(saved.error,'var(--rd)');return;}
+        if(saved && saved.year) activeYear = saved.year;
+        toast(saved.updated ? 'Existing week safely updated' : 'Week added');renderAll();
+      });
+    }
+
+    document.getElementById('addHolBtn').addEventListener('click',function(){
+      const date=document.getElementById('holDate').value;
+      const hrs=parseFloat(document.getElementById('holHrs').value);
+      const note=document.getElementById('holNote').value.trim()||'Holiday';
+      if(!date||isNaN(hrs)||hrs<=0){toast('Enter date & hours','var(--rd)');return;}
+      const saved = addHolEntry(activeSid,activeYear,date,hrs,note);
+      if(saved.error){toast(saved.error,'var(--rd)');return;}
+      document.getElementById('holDate').value='';document.getElementById('holHrs').value='';document.getElementById('holNote').value='';
+      toast('Holiday logged');renderAll();
+    });
+
+    document.getElementById('addSickBtn').addEventListener('click',function(){
+      const date=document.getElementById('sickDate').value;
+      const hrs=parseFloat(document.getElementById('sickHrs').value);
+      const note=document.getElementById('sickNote').value.trim()||'Sick';
+      if(!date||isNaN(hrs)||hrs<=0){toast('Enter date & hours','var(--rd)');return;}
+      const saved = addSickEntry(activeSid,activeYear,date,hrs,note);
+      if(saved.error){toast(saved.error,'var(--rd)');return;}
+      document.getElementById('sickDate').value='';document.getElementById('sickHrs').value='';document.getElementById('sickNote').value='';
+      toast('Sick day logged');renderAll();
+    });
+
+    const sEdit=document.getElementById('startEditBtn');
+    if(sEdit){
+      sEdit.addEventListener('click',function(){
+        const disp=document.getElementById('startDisplay');
+        const inp=document.createElement('input');inp.type='date';inp.className='start-input';inp.value=staff.startDate||'';
+        disp.replaceWith(inp);inp.focus();
+        inp.addEventListener('blur',function(){
+          if(!ov._starts) ov._starts={};
+          ov._starts[activeSid]=inp.value;saveOv(ov);staff.startDate=inp.value;
+          triggerAutoSync();
+          const strong=document.createElement('strong');strong.id='startDisplay';strong.textContent=inp.value||'Not set';
+          inp.replaceWith(strong);
+        });
+      });
+    }
+
+    const deactBtn = document.getElementById('deactivateStaffBtn');
+    if(deactBtn){
+      deactBtn.addEventListener('click', function(){
+        openDeactivateModal(staff.id);
+      });
+    }
+
+    const reactBtn = document.getElementById('reactivateStaffBtn');
+    if(reactBtn){
+      reactBtn.addEventListener('click', function(){
+        openReactivateModal(staff.id);
+      });
+    }
+
+    const holidayPayPaidBtn = document.getElementById('markHolidayPayPaidBtn');
+    if(holidayPayPaidBtn){
+      holidayPayPaidBtn.addEventListener('click', function(){
+        const isFinalPay = staff.finalHolidayPayStatus === 'review';
+        const changes = isFinalPay ? {
+          finalHolidayPayStatus: 'paid',
+          finalHolidayPayPaidOn: new Date().toISOString().slice(0,10)
+        } : {
+          holidayPayStatus: 'paid',
+          holidayPayPaidOn: new Date().toISOString().slice(0,10)
+        };
+        updateStaffRecord(staff, changes);
+        saveOv(ov);
+        triggerAutoSync();
+        toast((isFinalPay ? 'Final holiday pay' : 'Holiday pay') + ' marked as reviewed / paid');
+        renderAll();
+      });
+    }
+  }
+
+  const bMark = document.getElementById('bookmarkBtn');
+  if(bMark){
+    bMark.addEventListener('click',function(){
+      toast('Bookmark this page or add to Home Screen on your phone!');
+    });
+  }
+
+  const sBtn = document.getElementById('shareBtn');
+  if(sBtn){
+    sBtn.addEventListener('click',function(){openShareModal(activeSid);});
+  }
+
+  document.getElementById('staffPdfBtn').addEventListener('click',function(){
+    openPdfModal(activeSid);
+  });
+}
+
+// â”€â”€â”€ Render Calendar Projection Schedule & Target Highlight â”€â”€â”€
+function renderCalendarEstimatorSchedule(){
+  const calTbody = document.getElementById('estCalTbody');
+  const targetHighlight = document.getElementById('estTargetHighlight');
+  if(!calTbody || !targetHighlight || !activeSid) return;
+  
+  const curStats = getFullConnectedStats(activeSid)[activeYear];
+  const curBalance = curStats.balance;
+  const dailyHrs = curStats.dailyHours;
+  const weeklyHrs = dailyHrs * 5;
+  const weeklyAccrual = Math.round(weeklyHrs * 0.08 * 100) / 100;
+  const nextPeriod = getNextWeekSuggestion(activeYear, activeSid);
+  const startDate = parseLocalDate(nextPeriod.startDate);
+  const totalFutureWeeksToRender = 26;
+  
+  calTbody.innerHTML = '';
+  
+  let targetForecast = null;
+  let runningProjectedBalance = curBalance;
+  
+  for(let w = 1; w <= totalFutureWeeksToRender; w++){
+    const weekStart = addDays(startDate, (w - 1) * 7);
+    const weekEnd = addDays(weekStart, 6);
+    const period = periodFromStartDate(weekStart);
+    
+    const dStr = weekStart.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' - ' + weekEnd.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    
+    runningProjectedBalance = Math.round((runningProjectedBalance + weeklyAccrual) * 100) / 100;
+    const runningDays = Math.round((runningProjectedBalance / dailyHrs) * 10) / 10;
+    const runningBreakdown = formatHumanBalanceBreakdown(runningProjectedBalance, activeSid);
+    
+    const isSelected = (w === selectedTargetWeeksAhead);
+    if(isSelected){
+      targetForecast = {
+        weeksAhead: w,
+        wkNum: period.weekNum,
+        periodYear: period.periodYear,
+        dateRange: dStr,
+        futureWorked: w * weeklyHrs,
+        futureEarned: Math.round(w * weeklyAccrual * 100) / 100,
+        projectedBalance: runningProjectedBalance,
+        projectedDays: runningDays,
+        projectedBreakdown: runningBreakdown
+      };
+    }
+    
+    const tr = document.createElement('tr');
+    tr.className = isSelected ? 'selected' : '';
+    tr.innerHTML = 
+      '<td><strong>Week ' + period.weekNum + '</strong> <span style="color:var(--tx3);font-size:.7rem">(' + dStr + ')</span>' + (isSelected ? ' <span style="background:var(--ac);color:#fff;padding:1px 6px;border-radius:4px;font-size:.62rem;font-weight:800">TARGET</span>' : '') + '</td>'
+      +'<td>' + weeklyHrs + ' hrs</td>'
+      +'<td style="color:var(--gr);font-weight:700">+' + fmt1(weeklyAccrual) + ' hrs</td>'
+      +'<td class="num"><strong style="color:var(--tx)">' + fmt1(runningProjectedBalance) + ' hrs</strong> <span style="font-size:.7rem;color:var(--tx3)">(' + runningBreakdown.weeksText + ')</span></td>';
+      
+    tr.addEventListener('click', (function(targetW){
+      return function(){
+        selectedTargetWeeksAhead = targetW;
+        document.querySelectorAll('.preset-btn').forEach(function(b){
+          if(parseInt(b.dataset.w, 10) === targetW) b.classList.add('active');
+          else b.classList.remove('active');
+        });
+        renderCalendarEstimatorSchedule();
+      };
+    })(w));
+    
+    calTbody.appendChild(tr);
+  }
+  
+  if(targetForecast){
+    targetHighlight.innerHTML = 
+      '<div class="est-target-left">'
+      +'<div class="est-target-tag">&#128302; Target Milestone: In ' + targetForecast.weeksAhead + ' Weeks (Week ' + targetForecast.wkNum + ' of ' + targetForecast.periodYear + ' &bull; ' + targetForecast.dateRange + ')</div>'
+      +'<div class="est-target-val">' + fmt1(targetForecast.projectedBalance) + ' Hours Available</div>'
+      +'<div class="est-target-sub">&#128197; Equivalent to: <strong>' + targetForecast.projectedBreakdown.weeksText + '</strong> (' + targetForecast.projectedDays + ' Working Days)</div>'
+      +'</div>'
+      +'<div style="text-align:right;display:flex;flex-direction:column;gap:3px">'
       +'<div style="font-size:.74rem;color:var(--tx3)">Starting Balance: <strong>' + fmt1(curBalance) + ' hrs</strong></div>'
       +'<div style="font-size:.74rem;color:var(--ac)">Future Worked: <strong>+' + fmt1(targetForecast.futureWorked) + ' hrs</strong> (' + targetForecast.weeksAhead + ' wks @ ' + weeklyHrs + 'h)</div>'
       +'<div style="font-size:.82rem;color:var(--gr);font-weight:800">New Holiday Accrued (+8%): <strong>+' + fmt1(targetForecast.futureEarned) + ' hrs</strong></div>'
@@ -1573,7 +2576,8 @@ document.getElementById('saveNewStaffBtn').addEventListener('click', function(){
   if(shop === 'NEW'){
     shop = document.getElementById('newCustomShopInput').value.trim() || 'Other';
   }
-  const shiftVal = parseInt(document.getElementById('newStaffShift').value, 10) || 35;
+  const shiftVal = parseInt(document.getElementById('newStaffShift').value, 10
+) || 35;
   const startDate = document.getElementById('newStaffStartDate').value;
   const opening = parseFloat(document.getElementById('newStaffOpening').value) || 0.0;
   
@@ -2190,7 +3194,8 @@ function generateSingleStaffPdfHtml(sid, yearChoice){
     html += '<div style="margin-bottom:24px;page-break-inside:avoid">';
     html += '<div style="background:#1e293b;color:#fff;padding:8px 14px;border-radius:8px 8px 0 0;font-weight:800;font-size:13px;display:flex;justify-content:space-between;align-items:center">';
     html += '<span>&#128197; YEAR ' + y + ' SUMMARY</span>';
-    html += '<span>Available Balance: <strong style="color:#4ade80">' + fmt1(st.balance) + ' hrs (' + st.breakdown.weeksText + ')</strong></span>';
+    html += '<span>Available Balance: <strong style="color:#4ade80">' + fmt1(st.balance) + ' hrs (' + st.breakdown.weeksText + ')<
+/strong></span>';
     html += '</div>';
     
     // KPI Cards
@@ -2723,7 +3728,8 @@ function checkUrlParams(){
       document.getElementById('cloudBadge').style.display = 'none';
       document.getElementById('hdrSearchWrap').style.display = 'none';
       document.getElementById('bankHolidaysBtn').style.display = 'none';
-      document.getElementById('bankHolidayTotalsBtn').style.display = 'none';
+      document.getElementById('bankHolidayTotalsBtn').style.display = 
+'none';
       document.getElementById('addNewStaffModalBtn').style.display = 'none';
       document.getElementById('pdfExportModalBtn').style.display = 'none';
       document.getElementById('batchWeekBtn').style.display = 'none';
