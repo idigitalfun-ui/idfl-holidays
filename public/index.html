@@ -1204,7 +1204,11 @@ function computeYearStats(sid, year, inheritedOpening){
   const bankHolidayCredit=getBankHolidayYearCredit(sid,year);
   // These three legacy bank-holiday credits were not inherited into the next year's saved opening.
   // Include each selected, eligible date only once from 2024 up to the viewed year.
-  const isLegacyBankProfile=['s1','s2','s8'].includes(sid) && !sourceBased2023;
+  // These three records have their 2024–2026 bank-holiday entitlement
+  // tracked separately from the historical opening figures. Credit every
+  // eligible year in the active total, including Ibrar's reconstructed 2023
+  // profile, without changing the saved opening balance.
+  const isLegacyBankProfile=['s1','s2','s8'].includes(sid);
   const creditedYears=isLegacyBankProfile ? ['2024','2025','2026'].filter(y=>y<=String(year)) : [String(year)];
   const credits=creditedYears.map(y=>getBankHolidayYearCredit(sid,y));
   const totalBankCredit=credits.reduce((sum,c)=>sum+c.creditHours,0);
