@@ -384,8 +384,7 @@ table.batch-table input:focus{border-color:var(--ac)}
         <option value="Dun Laoghaire">Dun Laoghaire</option>
         <option value="Sligo">Sligo</option>
         <option value="NEW">+ Add New Store...</option>
-      
-</select>
+      </select>
       <input type="text" id="newCustomShopInput" placeholder="Enter new store name" style="display:none;margin-top:-8px">
       
       <label>Weekly Working Hours / Shift Schedule</label>
@@ -1007,8 +1006,7 @@ function flagHolidayPayReview(staff, note){
   const changes = isFormerStaff ? {
     finalHolidayPayStatus: 'review',
     finalHolidayPayNote: String(note || '').trim(),
-    finalHolidayPayRe
-questedOn: new Date().toISOString().slice(0,10)
+    finalHolidayPayRequestedOn: new Date().toISOString().slice(0,10)
   } : {
     holidayPayStatus: 'review',
     holidayPayNote: String(note || '').trim(),
@@ -1637,8 +1635,7 @@ function renderProfileBankHolidayPanel(sid){
     +'<div style="max-height:270px;overflow:auto;border-top:1px solid var(--bd)"><table class="weeks" style="min-width:490px"><thead><tr><th>Date</th><th>Bank Holiday</th><th>Status</th></tr></thead><tbody>'
     +(rows.length ? rows.map(function(row){
       const excluded=excludedDates.has(bankHolidayDateKey(row.date));
-      return '<tr><td>'+bankHolidayEscape(formatLocalDate(parseLocalDate(row.date)))+'<
-/td><td><strong>'+bankHolidayEscape(row.name)+'</strong></td><td><span style="font-size:.68rem;font-weight:700;color:'+(excluded ? 'var(--rd)' : 'var(--gr)')+'">'+(excluded ? 'Holiday taken — not added' : 'Eligible — +1.0 hr')+'</span></td></tr>';
+      return '<tr><td>'+bankHolidayEscape(formatLocalDate(parseLocalDate(row.date)))+'</td><td><strong>'+bankHolidayEscape(row.name)+'</strong></td><td><span style="font-size:.68rem;font-weight:700;color:'+(excluded ? 'var(--rd)' : 'var(--gr)')+'">'+(excluded ? 'Holiday taken — not added' : 'Eligible — +1.0 hr')+'</span></td></tr>';
     }).join('') : '<tr><td colspan="3" style="padding:18px;text-align:center;color:var(--tx3)">No dates for this year.</td></tr>')
     +'</tbody></table></div>'
     +'<div style="padding:10px 14px;font-size:.72rem;color:var(--tx3)">A bank-holiday date is excluded automatically when the same date appears in Holidays Taken.</div>'
@@ -2046,8 +2043,7 @@ function renderMain(){
     +'<div class="hero-b-col"><span>'+(((BASE.basePre2024||{})[staff.id]||{}).sourceStatus ? (activeYear==='2024' ? '2023 opening + earned in 2023' : 'Previous-year closing carried forward') : 'Recorded opening (source not yet matched)')+'</span><strong>'+fmt1(curStats.opening)+' hrs</strong></div>'
     +'<div class="hero-b-col"><span>Earned (8% of '+fmt1(curStats.totalWorked)+'h)</span><strong style="color:var(--gr)">+'+fmt1(curStats.earned)+' hrs</strong></div>'
     +'<div class="hero-b-col"><span>Holidays taken ('+activeYear+')</span><strong style="color:var(--am)">-'+fmt1(curStats.holTaken)+' hrs</strong></div>'
-    +(hasProfileBankHolidays ? '<div class="hero-b-col"><span>Bank Holidays (2024–'+activeYear+'; '+(curStats.bankDatesSeparate?'separate':'carried forward')+')</span><strong style="color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">'+bankHolidayDatesIncluded+' day'+(bankHolidayDatesIncluded===1?'':'s')+'</strong><small style="font-size:.68rem;font-weight:700;color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">+'+(curStats.bankDatesSeparate?'Not added to balance':'+'+fmt1(bankHolidayCreditHours)+' hrs')+' &bull; '+bankHolidayDatesIncluded+' of '+bankHolidayDatesEligible+' eligible from 2024'+(bankHolidayDatesExcluded ? ' ('+bankHolidayDatesExcluded+' taken)' : '')+'</smal
-l>'
+    +(hasProfileBankHolidays ? '<div class="hero-b-col"><span>Bank Holidays (2024–'+activeYear+'; '+(curStats.bankDatesSeparate?'separate':'carried forward')+')</span><strong style="color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">'+bankHolidayDatesIncluded+' day'+(bankHolidayDatesIncluded===1?'':'s')+'</strong><small style="font-size:.68rem;font-weight:700;color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">+'+(curStats.bankDatesSeparate?'Not added to balance':'+'+fmt1(bankHolidayCreditHours)+' hrs')+' &bull; '+bankHolidayDatesIncluded+' of '+bankHolidayDatesEligible+' eligible from 2024'+(bankHolidayDatesExcluded ? ' ('+bankHolidayDatesExcluded+' taken)' : '')+'</small>'
       +'<div style="font-size:.64rem;color:var(--tx2);margin-top:3px">'+(curStats.bankDatesSeparate?'These bank-holiday dates are NOT included in the available hours.':'Green dot beside balance = these credits included')+'</div>'+'<div style="display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin-top:5px">'+bankHolidayToggleButtons+'</div>'
       +'</div>' : '')
     +'</div>'
@@ -2576,8 +2572,7 @@ document.getElementById('saveNewStaffBtn').addEventListener('click', function(){
   if(shop === 'NEW'){
     shop = document.getElementById('newCustomShopInput').value.trim() || 'Other';
   }
-  const shiftVal = parseInt(document.getElementById('newStaffShift').value, 10
-) || 35;
+  const shiftVal = parseInt(document.getElementById('newStaffShift').value, 10) || 35;
   const startDate = document.getElementById('newStaffStartDate').value;
   const opening = parseFloat(document.getElementById('newStaffOpening').value) || 0.0;
   
@@ -3194,8 +3189,7 @@ function generateSingleStaffPdfHtml(sid, yearChoice){
     html += '<div style="margin-bottom:24px;page-break-inside:avoid">';
     html += '<div style="background:#1e293b;color:#fff;padding:8px 14px;border-radius:8px 8px 0 0;font-weight:800;font-size:13px;display:flex;justify-content:space-between;align-items:center">';
     html += '<span>&#128197; YEAR ' + y + ' SUMMARY</span>';
-    html += '<span>Available Balance: <strong style="color:#4ade80">' + fmt1(st.balance) + ' hrs (' + st.breakdown.weeksText + ')<
-/strong></span>';
+    html += '<span>Available Balance: <strong style="color:#4ade80">' + fmt1(st.balance) + ' hrs (' + st.breakdown.weeksText + ')</strong></span>';
     html += '</div>';
     
     // KPI Cards
@@ -3728,8 +3722,7 @@ function checkUrlParams(){
       document.getElementById('cloudBadge').style.display = 'none';
       document.getElementById('hdrSearchWrap').style.display = 'none';
       document.getElementById('bankHolidaysBtn').style.display = 'none';
-      document.getElementById('bankHolidayTotalsBtn').style.display = 
-'none';
+      document.getElementById('bankHolidayTotalsBtn').style.display = 'none';
       document.getElementById('addNewStaffModalBtn').style.display = 'none';
       document.getElementById('pdfExportModalBtn').style.display = 'none';
       document.getElementById('batchWeekBtn').style.display = 'none';
@@ -3909,4 +3902,3 @@ startSupabaseApplication();
 </script>
 </body>
 </html>
-
