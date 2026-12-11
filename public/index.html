@@ -3752,13 +3752,8 @@ function showManagerLogin(message){
  if(!box){
   box=document.createElement('div');box.id=LOGIN_ID;
   box.style='position:fixed;inset:0;background:#0f172a;z-index:999999;display:flex;align-items:center;justify-content:center;padding:22px;';
-  box.innerHTML='<form id="idflLoginForm" style="width:min(420px,95vw);background:white;border-radius:18px;padding:28px;color:#102037"><h2>IDFL — Manager Sign in</h2><p style="font-size:13px;margin:12px 0">Private employee records. Authorised managers only.</p><button type="button" id="idflGoogleLogin" style="padding:12px;background:#fff;color:#102037;border:1px solid #cbd5e1;border-radius:8px;width:100%;font-weight:700">Continue with Google</button><div style="display:flex;align-items:center;gap:8px;color:#64748b;font-size:12px;margin:14px 0"><span style="height:1px;background:#e2e8f0;flex:1"></span>or use email<span style="height:1px;background:#e2e8f0;flex:1"></span></div><input id="idflUser" type="email" required autocomplete="username" placeholder="Email" style="width:100%;padding:12px;margin:7px 0"><input id="idflPassword" type="password" required autocomplete="current-password" placeholder="Password" style="width:100%;padding:12px;margin:7px 0"><button style="padding:12px;background:#2563eb;color:white;border:0;border-radius:8px;width:100%">Sign in</button><p id="idflLoginStatus" style="font-size:12px;color:#b91c1c;white-space:pre-wrap"></p></form>';
+  box.innerHTML='<form id="idflLoginForm" style="width:min(420px,95vw);background:white;border-radius:18px;padding:28px;color:#102037"><h2>IDFL — Manager Sign in</h2><p style="font-size:13px;margin:12px 0">Private employee records. Continue with the authorised Google account.</p><button type="button" id="idflGoogleLogin" style="padding:12px;background:#2563eb;color:#fff;border:0;border-radius:8px;width:100%;font-weight:700">Continue with Google</button><p id="idflLoginStatus" style="font-size:12px;color:#b91c1c;white-space:pre-wrap"></p></form>';
   document.body.appendChild(box);
-  document.getElementById('idflLoginForm').addEventListener('submit',async e=>{
-   e.preventDefault();const status=document.getElementById('idflLoginStatus');status.textContent='Signing in...';
-   try{const {error}=await sb.auth.signInWithPassword({email:document.getElementById('idflUser').value,password:document.getElementById('idflPassword').value});if(error)throw error;await loadSupabaseCompanyRecord();box.style.display='none';}
-   catch(err){status.textContent=err.message;}
-  });
   document.getElementById('idflGoogleLogin').addEventListener('click',async()=>{
    const status=document.getElementById('idflLoginStatus');status.style.color='#1d4ed8';status.textContent='Opening Google sign-in...';
    try{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}});if(error)throw error;}
