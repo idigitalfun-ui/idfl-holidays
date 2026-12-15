@@ -907,6 +907,7 @@ function firstMondayOfYear(year){
 }
 function calendarDayStamp(date){ return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000; }
 function formatLocalDate(date){ return pad2(date.getDate()) + '/' + pad2(date.getMonth()+1) + '/' + date.getFullYear(); }
+function displayPayrollDate(value){ const date=parseLocalDate(value); return date ? formatLocalDate(date) : String(value||''); }
 function formatIsoDate(date){ return date.getFullYear() + '-' + pad2(date.getMonth()+1) + '-' + pad2(date.getDate()); }
 function periodFromStartDate(value){
   const parsed = parseLocalDate(value);
@@ -1852,7 +1853,7 @@ function renderHistoricalArchive(){
  const el=document.getElementById('main');el.replaceChildren();
  const card=document.createElement('section');card.className='card';card.style='padding:24px;max-width:940px;margin:32px auto';
  const title=document.createElement('h2');title.textContent='Before 2024 — historical records';card.appendChild(title);
- const intro=document.createElement('p');intro.style='color:var(--tx3);font-size:.85rem';intro.textContent='For confirmed 2023 source matches: the September opening plus 8% of recorded 2023 work, minus dated holiday pay after the source date, is the 2024 starting amount. Missing source figures remain unverified.';card.appendChild(intro);
+ const intro=document.createElement('p');intro.style='color:var(--tx3);font-size:.85rem';intro.textContent='Historical working hours, holiday payments and the opening balance carried into 2024.';card.appendChild(intro);
  const historical=(BASE.basePre2024||{})[activeSid];
  if(!activeSid||!historical){
   const p=document.createElement('p');
@@ -1861,8 +1862,8 @@ function renderHistoricalArchive(){
    : 'No earlier source record is linked to this employee.';
   card.appendChild(p);el.appendChild(card);return;
  }
- const info=document.createElement('p');info.style='font-size:.85rem';info.textContent='Source: '+historical.source+' · Snapshot date: '+historical.asOfDate+' · Source status: '+(historical.sourceStatus||'not verified');card.appendChild(info);
- const balance=document.createElement('p');balance.style='font-size:1rem;font-weight:700';balance.textContent=(String(historical.sourceStatus||'').startsWith('RECONSTRUCTED')?'Payroll-derived hours at (payout may be unverified) ':'Reported available hours at ')+historical.asOfDate+': '+(historical.availableAtDateHours==null?'Not established':Number(historical.availableAtDateHours).toFixed(2)+' hours');card.appendChild(balance);
+ const info=document.createElement('p');info.style='font-size:.85rem';info.textContent='Source: '+historical.source+' · Snapshot date: '+historical.asOfDate+' · Source status: '+(historical.sourceStatus||'not verified');if(!isPortalMode && activeSid!=='s1')card.appendChild(info);
+ const balance=document.createElement('p');balance.style='font-size:1rem;font-weight:700';balance.textContent=(String(historical.sourceStatus||'').startsWith('RECONSTRUCTED')?'Payroll-derived hours at (payout may be unverified) ':'Reported available hours at ')+historical.asOfDate+': '+(historical.availableAtDateHours==null?'Not established':Number(historical.availableAtDateHours).toFixed(2)+' hours');if(activeSid!=='s1')card.appendChild(balance); else { const opening=document.createElement('p'); opening.style='font-weight:700;margin:12px 0'; opening.textContent='2024 opening balance: '+fmt1(getFullConnectedStats(activeSid)['2024'].opening)+' hrs'; card.appendChild(opening); }
  const beforeSnapshotHours=Number(historical.workedHoursBeforeSnapshot||0);
  if(beforeSnapshotHours){
   const before=document.createElement('p');
@@ -1872,19 +1873,19 @@ function renderHistoricalArchive(){
  }
  const sourceNote=document.createElement('p');sourceNote.style='color:var(--tx3);font-size:.85rem;margin-bottom:10px';
  sourceNote.textContent=historical.sourceBasis||historical.note||'The available source does not quantify all earlier worked hours. Undocumented salary-rate rows are not treated as worked hours.';
- card.appendChild(sourceNote);
+ if(!isPortalMode && activeSid!=='s1')card.appendChild(sourceNote);
  const salaryRows=historical.salaryPayrollRows||[];
- if(salaryRows.length){
+ if(salaryRows.length && !isPortalMode){
    const heading=document.createElement('h3');heading.textContent='Dated salary payroll records ('+salaryRows.length+' source rows)';heading.style.marginTop='18px';card.appendChild(heading);
    const context=document.createElement('p');context.style='font-size:.84rem;color:var(--tx3);margin:8px 0';
-   context.textContent='40 appears in the source rate/contract column; the Total hrs worked field is blank. These are visible source references, NOT 40 confirmed worked hours or 0 worked hours.';
+   context.textContent='Contract references are retained for audit. Actual worked hours are shown only when recorded.';
    card.appendChild(context);
    const table=document.createElement('table');table.style='width:100%;border-collapse:collapse;font-size:.8rem';
    const header=document.createElement('tr');
    for(const title of ['Week starting','Rate / contract reference','Actual worked hours','Source row']){const th=document.createElement('th');th.textContent=title;th.style='padding:7px;border-bottom:1px solid var(--bd);text-align:left';header.appendChild(th)}
    table.appendChild(header);
    for(const source of salaryRows){const tr=document.createElement('tr');
-     for(const value of [source.weekStart,source.rateColumn||source.contractReferenceHours,'Not stated',source.sourceRow]){const td=document.createElement('td');td.textContent=String(value??'');td.style='padding:7px;border-bottom:1px solid var(--bd)';tr.appendChild(td)}
+     for(const value of [displayPayrollDate(source.weekStart),source.rateColumn||source.contractReferenceHours,'Not stated',source.sourceRow]){const td=document.createElement('td');td.textContent=String(value??'');td.style='padding:7px;border-bottom:1px solid var(--bd)';tr.appendChild(td)}
      table.appendChild(tr);
    }
    const area=document.createElement('div');area.style='overflow-x:auto';area.appendChild(table);card.appendChild(area);
@@ -1894,7 +1895,7 @@ function renderHistoricalArchive(){
  if(!rows.length){const x=document.createElement('p');x.textContent='No 2023 working weeks in the available source.';card.appendChild(x);}else{
   const table=document.createElement('table');table.style='width:100%;border-collapse:collapse;font-size:.8rem';
   const thead=document.createElement('thead');const header=document.createElement('tr');for(const name of ['Week starting','Worked hours']){const th=document.createElement('th');th.textContent=name;th.style='text-align:left;padding:8px;border-bottom:1px solid var(--bd)';header.appendChild(th)}thead.appendChild(header);table.appendChild(thead);
-  const tbody=document.createElement('tbody');for(const entry of rows){const tr=document.createElement('tr');for(const v of [entry.weekStart,Number(entry.workedHours).toFixed(2)]){const td=document.createElement('td');td.textContent=v;td.style='padding:7px;border-bottom:1px solid var(--bd)';tr.appendChild(td)}tbody.appendChild(tr)}table.appendChild(tbody);card.appendChild(table);
+  const tbody=document.createElement('tbody');for(const entry of rows){const tr=document.createElement('tr');for(const v of [displayPayrollDate(entry.weekStart),Number(entry.workedHours).toFixed(2)]){const td=document.createElement('td');td.textContent=v;td.style='padding:7px;border-bottom:1px solid var(--bd)';tr.appendChild(td)}tbody.appendChild(tr)}table.appendChild(tbody);card.appendChild(table);
  }
  const historicalPay=getStaffHolidayLogs(activeSid,'2023');
  const earned2023=Math.round(rows.reduce(function(sum,w){return sum+(Number(w.workedHours)||0);},0)*8)/100;
@@ -1904,7 +1905,7 @@ function renderHistoricalArchive(){
  else{
   const table=document.createElement('table');table.style='width:100%;border-collapse:collapse;font-size:.8rem';
   const head=document.createElement('tr');for(const label of ['Week','Holiday pay hours','Source note']){const th=document.createElement('th');th.textContent=label;th.style='text-align:left;padding:8px;border-bottom:1px solid var(--bd)';head.appendChild(th);}table.appendChild(head);
-  for(const e of historicalPay){const row=document.createElement('tr');for(const v of [e.date,Number(e.hours).toFixed(2),e.note||'Payroll holiday pay']){const cell=document.createElement('td');cell.textContent=String(v);cell.style='padding:7px;border-bottom:1px solid var(--bd)';row.appendChild(cell);}table.appendChild(row);}
+  for(const e of historicalPay){const row=document.createElement('tr');for(const v of [displayPayrollDate(e.date),Number(e.hours).toFixed(2),e.note||'Payroll holiday pay']){const cell=document.createElement('td');cell.textContent=String(v);cell.style='padding:7px;border-bottom:1px solid var(--bd)';row.appendChild(cell);}table.appendChild(row);}
   card.appendChild(table);
  }
  const summary=document.createElement('p');summary.style='margin-top:14px;font-weight:700';
@@ -1912,7 +1913,7 @@ function renderHistoricalArchive(){
  summary.textContent=matched
   ? '2024 opening: '+Number(historical.availableAtDateHours).toFixed(2)+' h (September 2023 source) + '+earned2023.toFixed(2)+' h (2023 earned) − '+deducted2023.toFixed(2)+' h (2023 holiday pay) = '+(Number(historical.availableAtDateHours)+earned2023-deducted2023).toFixed(2)+' h'
   : (historical.payoutReviewRequired ? '2023 work is evidenced, but final holiday payout is unverified; the computed source total is not a confirmed unpaid balance.' : 'No confirmed 2023 starting balance. Later-year totals require independent source review.');
- card.appendChild(summary);
+ if(activeSid!=='s1' && (!isPortalMode || matched))card.appendChild(summary);
  el.appendChild(card);
 }
 
@@ -1939,7 +1940,7 @@ function renderMain(){
   // These three salaried profiles need a source-specific explanation instead of
   // incorrectly implying that an imported annual opening is an original 2023 snapshot.
   const specialHistoryNote=staff.id==='s1'
-    ? 'Osama: 2023 opening not yet reconstructed. Earlier salary-paid payroll rows have no confirmed worked-hours value. The saved annual carry-forward is retained, but the total is provisional until earlier work and holiday-pay records are confirmed.'
+    ? ''
     : staff.id==='s2'
     ? 'Rana Abdullah: September 2023 opening is not recorded. Earlier payroll has rate-only entries without reliably stated worked hours. The current tracker balance is provisional; no new hours have been assumed.'
     : staff.id==='s8'
@@ -2046,7 +2047,7 @@ function renderMain(){
     +'<div class="hero-sub-big" style="color:'+balColor+'">'+fmt1(balDays)+' working days</div>'
     +(balance > 0 ? '<div class="hero-weeks-badge">&#128197; Equivalent to: <strong>'+breakdown.weeksText+'</strong></div>' : '')
     +'<div class="hero-desc">Calculated at '+weeklyHrs+' hrs / full week ('+dailyHrs+' hrs / working day). Recorded tracker balance; earlier carry-over and public-holiday entitlements require verification.</div>'
-    +(specialHistoryNote?'<div class="hero-desc" style="color:'+(verifiedHistoricalOpening?'#15803d':'#b45309')+';font-weight:700;margin-top:8px">'+specialHistoryNote+'</div>':(requiresHistoricalVerification?'<div class="hero-desc" style="color:#b45309;font-weight:800;margin-top:8px">&#9888; Earlier holiday opening not yet verified. Historical payroll evidence or final payments remain to be reconciled; the tracker balance is provisional.</div>':''))
+    +(specialHistoryNote?'<div class="hero-desc" style="color:'+(verifiedHistoricalOpening?'#15803d':'#b45309')+';font-weight:700;margin-top:8px">'+specialHistoryNote+'</div>':(requiresHistoricalVerification && staff.id!=='s1' && !isPortalMode?'<div class="hero-desc" style="color:#b45309;font-weight:800;margin-top:8px">&#9888; Earlier holiday opening not yet verified. Historical payroll evidence or final payments remain to be reconciled; the tracker balance is provisional.</div>':''))
     +'<div class="hero-breakdown-grid'+(hasProfileBankHolidays ? ' with-bank-holidays' : '')+'">'
     +'<div class="hero-b-col"><span>'+(((BASE.basePre2024||{})[staff.id]||{}).sourceStatus ? (activeYear==='2024' ? '2023 opening + earned in 2023' : 'Previous-year closing carried forward') : 'Recorded opening (source not yet matched)')+'</span><strong>'+fmt1(curStats.opening)+' hrs</strong></div>'
     +'<div class="hero-b-col"><span>Earned (8% of '+fmt1(curStats.totalWorked)+'h)</span><strong style="color:var(--gr)">+'+fmt1(curStats.earned)+' hrs</strong></div>'
@@ -2214,7 +2215,7 @@ function renderMain(){
         holListEl.appendChild(editDiv);
       } else {
         const d=document.createElement('div');d.className='log-item';
-        d.innerHTML='<span class="log-date">'+(e.date||'')+'</span><span class="log-note" title="'+(e.note||'')+'">'+(e.note||'Holiday')+(e.excludeFromLeaveBalance?' <strong style="color:var(--gr)">(historical entry — not deducted)</strong>':'')+'</span><span class="log-hrs hol">'+(e.excludeFromLeaveBalance?'0.0':('-'+fmt1(e.hours)))+' hrs</span>'
+        d.innerHTML='<span class="log-date">'+displayPayrollDate(e.date)+'</span><span class="log-note" title="'+(e.note||'')+'">'+(e.note||'Holiday')+(e.excludeFromLeaveBalance?' <strong style="color:var(--gr)">(historical entry — not deducted)</strong>':'')+'</span><span class="log-hrs hol">'+(e.excludeFromLeaveBalance?'0.0':('-'+fmt1(e.hours)))+' hrs</span>'
           +(!isPortalMode?'<div class="log-actions"><button class="log-btn" title="Edit Holiday" onclick="startEditHol(\''+e.id+'\')">&#9998;</button><button class="log-btn del" title="Delete" onclick="delHol(\''+e.id+'\')">&#128465;</button></div>':'');
         holListEl.appendChild(d);
       }
@@ -2235,7 +2236,7 @@ function renderMain(){
         sickListEl.appendChild(editDiv);
       } else {
         const d=document.createElement('div');d.className='log-item';
-        d.innerHTML='<span class="log-date">'+(e.date||'')+'</span><span class="log-note" title="'+(e.note||'')+'">'+(e.note||'Sick')+(e.excludeFromSickAllowance?' (historical payroll request, not charged)':'')+'</span><span class="log-hrs sick">'+(e.excludeFromSickAllowance?'0.0':fmt1(e.hours))+' hrs</span>'
+        d.innerHTML='<span class="log-date">'+displayPayrollDate(e.date)+'</span><span class="log-note" title="'+(e.note||'')+'">'+(e.note||'Sick')+(e.excludeFromSickAllowance?' (historical payroll request, not charged)':'')+'</span><span class="log-hrs sick">'+(e.excludeFromSickAllowance?'0.0':fmt1(e.hours))+' hrs</span>'
           +(!isPortalMode?'<div class="log-actions"><button class="log-btn" title="Edit Sick Day" onclick="startEditSick(\''+e.id+'\')">&#9998;</button><button class="log-btn del" title="Delete" onclick="delSick(\''+e.id+'\')">&#128465;</button></div>':'');
         sickListEl.appendChild(d);
       }
