@@ -1154,7 +1154,7 @@ function getBankHolidayYearCredit(sid, year){
     return String(row.year || String(row.date || '').slice(0,4))===value;
   });
   const holidayDates=new Set(getStaffHolidayLogs(sid,value).map(function(entry){ return bankHolidayDateKey(entry.date); }));
-  const eligibleRows=rows.filter(function(row){ return !holidayDates.has(bankHolidayDateKey(row.date)); });
+  const eligibleRows=rows.filter(function(row){ return row.workedOnDate !== false && !holidayDates.has(bankHolidayDateKey(row.date)); });
   const included=Boolean(getBankHolidayInclusions(sid)[value]);
   const eligibleCount=eligibleRows.length;
   return {
@@ -1462,6 +1462,7 @@ function bankHolidayRows(){
         shop:staff.shop || staff.location || '',
         year:String(entry.year || String(entry.date || '').slice(0,4)),
         date:entry.date,
+        workedOnDate:entry.workedOnDate,
         name:entry.name || 'Public holiday'
       });
     });
@@ -1586,7 +1587,7 @@ function renderBankHolidayTotals(){
     return '<tr><td><strong>'+bankHolidayEscape(row.staff)+'</strong></td><td>'+bankHolidayEscape(row.shop)+'</td>'
       +row.credits.map(function(credit,index){
         const year=BANK_HOLIDAY_SUMMARY_YEARS[index];
-        const excludedText=credit.excluded ? ' ('+credit.excluded+' on holiday)' : '';
+        const excludedText=credit.excluded ? ' ('+credit.excluded+' excluded)' : '';
         return '<td class="num"><button class="btn '+(credit.included ? 'btn-gr' : 'btn-rd')+'" data-bank-toggle-sid="'+row.id+'" data-bank-toggle-year="'+year+'" title="'+(credit.included ? 'Remove' : 'Add')+' '+year+' bank holidays from the total" style="padding:4px 7px;font-size:.68rem">'+(credit.included ? '&#10004; ' : '&#43; ')+credit.eligible+'</button><span style="display:block;font-size:.58rem;color:var(--tx3);margin-top:2px">'+credit.eligible+' eligible'+excludedText+'</span></td>';
       }).join('')
       +'<td class="num"><strong>'+row.includedTotal+' of '+row.total+'</strong><span style="display:block;font-size:.62rem;color:var(--gr);margin-top:2px">+'+fmt1(row.includedTotal*BANK_HOLIDAY_BALANCE_CREDIT_HOURS)+' hrs</span></td>'
@@ -1628,7 +1629,7 @@ function renderProfileBankHolidayPanel(sid){
       return credit.rows.length && credit.eligible && !getStaffHolidayLogs(sid,year).some(function(entry){
         return bankHolidayDateKey(entry.date)===bankHolidayDateKey(row.date);
       });
-    }).map(function(row){ return bankHolidayDateKey(row.date); }));
+    }).filter(function(row){ return row.workedOnDate !== false; }).map(function(row){ return bankHolidayDateKey(row.date); }));
     credit.rows.forEach(function(row){
       if(!eligibleDates.has(bankHolidayDateKey(row.date))) excludedDates.add(bankHolidayDateKey(row.date));
     });
@@ -1644,10 +1645,10 @@ function renderProfileBankHolidayPanel(sid){
     +'<div style="max-height:270px;overflow:auto;border-top:1px solid var(--bd)"><table class="weeks" style="min-width:490px"><thead><tr><th>Date</th><th>Bank Holiday</th><th>Status</th></tr></thead><tbody>'
     +(rows.length ? rows.map(function(row){
       const excluded=excludedDates.has(bankHolidayDateKey(row.date));
-      return '<tr><td>'+bankHolidayEscape(formatLocalDate(parseLocalDate(row.date)))+'</td><td><strong>'+bankHolidayEscape(row.name)+'</strong></td><td><span style="font-size:.68rem;font-weight:700;color:'+(excluded ? 'var(--rd)' : 'var(--gr)')+'">'+(excluded ? 'Holiday taken — not added' : 'Eligible — +8.0 hrs')+'</span></td></tr>';
+      return '<tr><td>'+bankHolidayEscape(formatLocalDate(parseLocalDate(row.date)))+'</td><td><strong>'+bankHolidayEscape(row.name)+'</strong></td><td><span style="font-size:.68rem;font-weight:700;color:'+(excluded ? 'var(--rd)' : 'var(--gr)')+'">'+(excluded ? (row.workedOnDate===false ? 'Did not work — not added' : 'Holiday taken — not added') : 'Eligible — +8.0 hrs')+'</span></td></tr>';
     }).join('') : '<tr><td colspan="3" style="padding:18px;text-align:center;color:var(--tx3)">No dates for this year.</td></tr>')
     +'</tbody></table></div>'
-    +'<div style="padding:10px 14px;font-size:.72rem;color:var(--tx3)">A bank-holiday date is excluded automatically when the same date appears in Holidays Taken.</div>'
+    +'<div style="padding:10px 14px;font-size:.72rem;color:var(--tx3)">Dates recorded as holiday taken or not worked are excluded.</div>'
     +'</div>';
   document.getElementById('hideStaffBankHolidaysBtn').addEventListener('click',function(){
     profileBankHolidayVisibility[sid]=false;
@@ -1958,7 +1959,7 @@ function renderMain(){
     const included=Boolean(bankHolidayInclusions[year]);
     const credit=getBankHolidayYearCredit(staff.id,year);
     const disabled=isPortalMode ? ' disabled' : '';
-    const excludedText=credit.excluded ? ' ('+credit.excluded+' taken)' : '';
+    const excludedText=credit.excluded ? ' ('+credit.excluded+' excluded)' : '';
     return '<button class="btn '+(included ? 'btn-gr' : 'btn-rd')+'" data-profile-bank-year-toggle="'+year+'" title="'+(included ? 'Remove' : 'Add')+' '+year+' eligible bank holidays from the balance" style="padding:4px 7px;font-size:.65rem"'+disabled+'>'+(included ? '&#10004; ' : '&#43; ')+year+' · '+credit.eligible+'</button>'+(excludedText ? '<span style="font-size:.58rem;color:var(--rd);font-weight:700">'+excludedText+'</span>' : '');
   }).join('');
   const finalPayNeedsReview = staff.finalHolidayPayStatus === 'review';
@@ -2038,7 +2039,7 @@ function renderMain(){
     +'<div class="hero-b-col"><span>'+(((BASE.basePre2024||{})[staff.id]||{}).sourceStatus ? (activeYear==='2024' ? '2023 opening + earned in 2023' : 'Previous-year closing carried forward') : 'Recorded opening (source not yet matched)')+'</span><strong>'+fmt1(curStats.opening)+' hrs</strong></div>'
     +'<div class="hero-b-col"><span>Earned (8% of '+fmt1(curStats.totalWorked)+'h)</span><strong style="color:var(--gr)">+'+fmt1(curStats.earned)+' hrs</strong></div>'
     +'<div class="hero-b-col"><span>Holidays taken ('+activeYear+')</span><strong style="color:var(--am)">-'+fmt1(curStats.holTaken)+' hrs</strong></div>'
-    +(hasProfileBankHolidays ? '<div class="hero-b-col"><span>Bank Holidays (2024–'+activeYear+'; included)</span><strong style="color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">'+bankHolidayDatesIncluded+' day'+(bankHolidayDatesIncluded===1?'':'s')+'</strong><small style="font-size:.68rem;font-weight:700;color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">+'+fmt1(bankHolidayCreditHours)+' hrs &bull; '+bankHolidayDatesIncluded+' of '+bankHolidayDatesEligible+' eligible from 2024'+(bankHolidayDatesExcluded ? ' ('+bankHolidayDatesExcluded+' taken)' : '')+'</small>'
+    +(hasProfileBankHolidays ? '<div class="hero-b-col"><span>Bank Holidays (2024–'+activeYear+'; included)</span><strong style="color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">'+bankHolidayDatesIncluded+' day'+(bankHolidayDatesIncluded===1?'':'s')+'</strong><small style="font-size:.68rem;font-weight:700;color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">+'+fmt1(bankHolidayCreditHours)+' hrs &bull; '+bankHolidayDatesIncluded+' of '+bankHolidayDatesEligible+' eligible from 2024'+(bankHolidayDatesExcluded ? ' ('+bankHolidayDatesExcluded+' excluded)' : '')+'</small>'
       +'<div style="font-size:.64rem;color:var(--tx2);margin-top:3px">Bank-holiday credit is included at 8 hours per eligible day. Holidays taken are deducted separately.</div>'+'<div style="display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin-top:5px">'+bankHolidayToggleButtons+'</div>'
       +'</div>' : '')
     +'</div>'
