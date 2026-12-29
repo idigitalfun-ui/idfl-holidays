@@ -99,7 +99,7 @@
     const bankCredit=bankYears.reduce((sum,bankYear)=>{
      if(!((data.bankHolidayInclusions||{})[bankYear]))return sum;
      const used=new Set((data.holLogs||[]).filter(h=>String(h.year)===bankYear).map(h=>dateKey(h.date)));
-     return sum+(data.bankHolidays||[]).filter(h=>String(h.year||dateKey(h.date).slice(0,4))===bankYear&&!used.has(dateKey(h.date))).length;
+     return sum+(data.bankHolidays||[]).filter(h=>String(h.year||dateKey(h.date).slice(0,4))===bankYear&&h.workedOnDate!==false&&!used.has(dateKey(h.date))).length;
     },0);
     // Source-based annual openings are inherited, not added repeatedly.
     const opening=(data.separateBankCredits && year==='2026')?Number(rec.opening||0):(sourceBased&&year!=='2024'?calc(String(Number(year)-1)).remaining:Number(rec.opening||0));
@@ -152,7 +152,7 @@
    for(const h of sick)entry(h.date,h.excludeFromSickAllowance?'0.00 (not charged)':num(h.hours),h.excludeFromSickAllowance?'Sick-pay note; not charged':'Sick pay used');
    const takenDates=new Set(hol.map(h=>dateKey(h.date)));
    for(const b of (data.bankHolidays||[]).filter(b=>String(b.year||dateKey(b.date).slice(0,4))===y)){
-      const included=Boolean((data.bankHolidayInclusions||{})[y])&&!takenDates.has(dateKey(b.date));
+      const included=Boolean((data.bankHolidayInclusions||{})[y])&&b.workedOnDate!==false&&!takenDates.has(dateKey(b.date));
       entry(b.date, data.separateBankCredits?'0.00 (separate)':(included?'1.00':'0.00'), 'Bank holiday · '+(included?'selected':'not selected / already recorded as leave')+(data.separateBankCredits?' · excluded from holiday-hours total':''));
    }
    if(!weeks.length&&!hol.length&&!sick.length)entry('No dated payroll entries recorded','','');
