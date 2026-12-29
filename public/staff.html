@@ -94,20 +94,24 @@
     if(memo[year])return memo[year];
     const rec=(data.years||{})[year]||{};
     const hours=(rec.weeks||[]).reduce((sum,w)=>sum+Number(w.hours||0),0);
-    const charged=(data.holLogs||[]).filter(h=>String(h.year)===year).reduce((sum,h)=>sum+(h.excludeFromLeaveBalance?0:Number(h.hours||0)),0);
-    const bankYears=data.separateBankCredits?['2024','2025','2026'].filter(n=>n<=year):(data.carryLegacyBankCredits&&!sourceBased?['2024','2025','2026'].filter(n=>n<=year):[year]);
+    const resetDate=String((data.profile||{}).holidayBalanceResetDate||'');
+    const resetYear=resetDate.slice(0,4)===year;
+    const accruedHours=(rec.weeks||[]).filter(w=>!resetYear||dateKey(w.date)>=resetDate).reduce((sum,w)=>sum+Number(w.hours||0),0);
+    const charged=(data.holLogs||[]).filter(h=>String(h.year)===year).reduce((sum,h)=>sum+(h.excludeFromLeaveBalance||(resetYear&&dateKey(h.date)<resetDate)?0:Number(h.hours||0)),0);
+    const bankYears=data.carryLegacyBankCredits?['2024','2025','2026'].filter(n=>n<=year):[year];
     const bankCredit=bankYears.reduce((sum,bankYear)=>{
      if(!((data.bankHolidayInclusions||{})[bankYear]))return sum;
      const used=new Set((data.holLogs||[]).filter(h=>String(h.year)===bankYear).map(h=>dateKey(h.date)));
-     return sum+(data.bankHolidays||[]).filter(h=>String(h.year||dateKey(h.date).slice(0,4))===bankYear&&h.workedOnDate!==false&&!used.has(dateKey(h.date))).length;
+     return sum+8*(data.bankHolidays||[]).filter(h=>String(h.year||dateKey(h.date).slice(0,4))===bankYear&&h.workedOnDate!==false&&h.excludeFromBankCredit!==true&&(h.forceBankEligibility===true||!used.has(dateKey(h.date)))).length;
     },0);
     // Source-based annual openings are inherited, not added repeatedly.
-    const opening=(data.separateBankCredits && year==='2026')?Number(rec.opening||0):(sourceBased&&year!=='2024'?calc(String(Number(year)-1)).remaining:Number(rec.opening||0));
-    const earned=Math.round(hours*8)/100;
-    const remaining=Math.round((opening+earned-charged+(data.separateBankCredits?0:bankCredit))*100)/100;
-    return (memo[year]={hours,leave:charged,opening,earned,bankCredit,remaining});
+    const previous=sourceBased&&year!=='2024'?calc(String(Number(year)-1)):null;
+    const opening=resetYear?Number(data.profile.holidayBalanceResetHours||0):(previous ? previous.remaining-(data.carryLegacyBankCredits?previous.bankCredit:0) : Number(rec.opening||0));
+    const earned=Math.round(accruedHours*8)/100;
+    const remaining=Math.round((opening+earned-charged+bankCredit)*100)/100;
+    return (memo[year]={hours,accruedHours,resetDate:resetYear?resetDate:'',leave:charged,opening,earned,bankCredit,remaining});
    };
-   const {hours,leave,opening,earned,bankCredit,remaining}=calc(y);
+   const {hours,accruedHours,resetDate,leave,opening,earned,bankCredit,remaining}=calc(y);
    const profileStart=String((data.profile||{}).startDate||'');
    const pr=profileStart.split('/');
    const startIso=pr.length===3 ? pr[2]+'-'+pr[1].padStart(2,'0')+'-'+pr[0].padStart(2,'0') : profileStart.slice(0,10);
@@ -120,12 +124,13 @@
    const pre2024Work=Number((data.pre2024||{}).workedHoursBeforeSnapshot||0);
 
    const headline=document.createElement('div');headline.className='large';
-   headline.textContent=num(remaining)+' hrs'+(bankCredit&&!data.separateBankCredits?' ●':'');if(bankCredit&&!data.separateBankCredits)headline.title='Green dot indicates '+num(bankCredit)+' bank-holiday credit hours included';$('balance').append(headline);
-   add(data.pre2024 ? (y==='2024'?'2023 starting balance + 2023 earned hours':'Carried closing balance from previous year') : 'Opening balance (2023 source unverified)',num(opening)+' hours');
+   headline.textContent=num(remaining)+' hrs'+(bankCredit?' ●':'');if(bankCredit)headline.title='Green dot indicates '+num(bankCredit)+' bank-holiday credit hours included';$('balance').append(headline);
+   add(resetDate?'Opening after return on '+resetDate:(data.pre2024 ? (y==='2024'?'2023 starting balance + 2023 earned hours':'Carried closing balance from previous year') : 'Opening balance (2023 source unverified)'),num(opening)+' hours');
    add('Recorded worked hours',num(hours)+' hours');
-   add('Leave earned (8%)',num(earned)+' hours');
+   add(resetDate?'Leave earned (8% of '+num(accruedHours)+' hours since return)':'Leave earned (8%)',num(earned)+' hours');
    add('Holidays taken (entries)',num(leave)+' hours');
-   add(data.separateBankCredits?'Selected bank holiday dates (not added to balance)':'Bank holiday credit (selected years)',data.separateBankCredits?num(bankCredit)+' tracked dates, 0 added hours':num(bankCredit)+' hours');
+   add('Bank holiday credit (selected years)',num(bankCredit)+' hours');
+   if(data.carryLegacyBankCredits){const allocated=(data.holLogs||[]).filter(h=>String(h.year)<=y&&!h.excludeFromLeaveBalance).reduce((sum,h)=>sum+Math.min(Math.max(0,Number(h.bankHolidayAllocationHours)||0),Math.max(0,Number(h.hours)||0)),0);add('Bank-holiday pay allocated (included in holidays taken)',num(allocated)+' hours');add('Bank-holiday remainder',num(bankCredit-allocated)+' hours');}
    if(beforeSource){
      const person=String((data.profile||{}).name||'');
      if(person==='Ibrar Tufail' && confirmedHistory){
@@ -142,18 +147,19 @@
 
 
    const sick=(data.sickLogs||[]).filter(x=>String(x.year)===y);
-   const usedSick=sick.reduce((sum,x)=>sum+(x.excludeFromSickAllowance?0:Number(x.hours||0)),0);
+   const sickResetDate=String((data.profile||{}).sickPayUsageResetDate||'');
+   const usedSick=sick.reduce((sum,x)=>sum+(x.excludeFromSickAllowance||(sickResetDate.slice(0,4)===y&&dateKey(x.date)<sickResetDate)?0:Number(x.hours||0)),0);
    add('Recorded sick-pay hours used',num(usedSick)+' hours');
    add('Company sick allowance remaining',num(Math.max(0,35-usedSick))+' hours (tracker allowance)');
    set('entryTitle','Worked weeks, holiday pay, sick pay & bank holidays — '+y);
    const weeks=(data.years?.[y]?.weeks||[]).slice().sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
    for(const w of weeks)entry(w.date,num(w.hours), 'Worked hours · '+(w.label||'Payroll week'));
-   for(const h of hol)entry(h.date,h.excludeFromLeaveBalance?'0.00 (not deducted)':num(h.hours),h.excludeFromLeaveBalance?'Holiday pay recorded; not charged':'Holiday pay taken');
-   for(const h of sick)entry(h.date,h.excludeFromSickAllowance?'0.00 (not charged)':num(h.hours),h.excludeFromSickAllowance?'Sick-pay note; not charged':'Sick pay used');
+   for(const h of hol){const priorReset=resetDate&&dateKey(h.date)<resetDate;entry(h.date,h.excludeFromLeaveBalance||priorReset?'0.00 (not deducted)':num(h.hours),priorReset?'Before return — preserved but not charged':h.excludeFromLeaveBalance?'Holiday pay recorded; not charged':h.bankHolidayAllocationHours?'Holiday pay allocated to bank holidays':'Holiday pay taken');}
+   for(const h of sick){const priorReset=sickResetDate.slice(0,4)===y&&dateKey(h.date)<sickResetDate;entry(h.date,h.excludeFromSickAllowance||priorReset?'0.00 (not charged)':num(h.hours),priorReset?'Before return — preserved but not charged':h.excludeFromSickAllowance?'Sick-pay note; not charged':'Sick pay used');}
    const takenDates=new Set(hol.map(h=>dateKey(h.date)));
    for(const b of (data.bankHolidays||[]).filter(b=>String(b.year||dateKey(b.date).slice(0,4))===y)){
-      const included=Boolean((data.bankHolidayInclusions||{})[y])&&b.workedOnDate!==false&&!takenDates.has(dateKey(b.date));
-      entry(b.date, data.separateBankCredits?'0.00 (separate)':(included?'1.00':'0.00'), 'Bank holiday · '+(included?'selected':'not selected / already recorded as leave')+(data.separateBankCredits?' · excluded from holiday-hours total':''));
+      const included=Boolean((data.bankHolidayInclusions||{})[y])&&b.workedOnDate!==false&&b.excludeFromBankCredit!==true&&(b.forceBankEligibility===true||!takenDates.has(dateKey(b.date)));
+      entry(b.date, included?'8.00':'0.00', 'Bank holiday · '+(included?'selected':b.excludeFromBankCredit===true?'excluded by manager':b.workedOnDate===false?'not worked':'not selected / already recorded as leave'));
    }
    if(!weeks.length&&!hol.length&&!sick.length)entry('No dated payroll entries recorded','','');
   }
