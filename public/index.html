@@ -1978,6 +1978,8 @@ function renderMain(){
       return sum+(entry.excludeFromLeaveBalance ? 0 : Math.min(Math.max(0,Number(entry.bankHolidayAllocationHours)||0),Math.max(0,Number(entry.hours)||0)));
     },0);
   },0) : 0;
+  const bankHolidayPayFromBank=Math.min(bankHolidayCreditHours,bankHolidayPayAllocated);
+  const bankHolidayPayFromOrdinary=Math.max(0,bankHolidayPayAllocated-bankHolidayCreditHours);
   const bankHolidayToggleButtons = bankHolidayYearsThroughActive.map(function(year){
     const included=Boolean(bankHolidayInclusions[year]);
     const credit=getBankHolidayYearCredit(staff.id,year);
@@ -2063,7 +2065,7 @@ function renderMain(){
     +'<div class="hero-b-col"><span>Earned (8% of '+fmt1(curStats.accrualWorked)+'h'+(curStats.resetDate ? ' since reset' : '')+')</span><strong style="color:var(--gr)">+'+fmt1(curStats.earned)+' hrs</strong></div>'
     +'<div class="hero-b-col"><span>Holidays taken ('+activeYear+')</span><strong style="color:var(--am)">-'+fmt1(curStats.holTaken)+' hrs</strong></div>'
     +(hasProfileBankHolidays ? '<div class="hero-b-col"><span>Bank Holidays (2024–'+activeYear+'; included)</span><strong style="color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">'+bankHolidayDatesIncluded+' day'+(bankHolidayDatesIncluded===1?'':'s')+'</strong><small style="font-size:.68rem;font-weight:700;color:'+(bankHolidayDatesIncluded ? 'var(--gr)' : 'var(--rd)')+'">+'+fmt1(bankHolidayCreditHours)+' hrs &bull; '+bankHolidayDatesIncluded+' of '+bankHolidayDatesEligible+' eligible from 2024'+(bankHolidayDatesExcluded ? ' ('+bankHolidayDatesExcluded+' excluded)' : '')+'</small>'
-      +'<div style="font-size:.64rem;color:var(--tx2);margin-top:3px">Bank-holiday credit: '+fmt1(bankHolidayCreditHours)+' hrs. Allocated holiday pay: -'+fmt1(bankHolidayPayAllocated)+' hrs. Bank-holiday remainder: '+fmt1(bankHolidayCreditHours-bankHolidayPayAllocated)+' hrs. Allocated pay is included once in Holidays Taken.</div>'+'<div style="display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin-top:5px">'+bankHolidayToggleButtons+'</div>'
+      +'<div style="font-size:.64rem;color:var(--tx2);margin-top:3px">Bank-holiday credit: '+fmt1(bankHolidayCreditHours)+' hrs. Used from bank holidays: '+fmt1(bankHolidayPayFromBank)+' hrs. Bank-holiday remaining: '+fmt1(bankHolidayCreditHours-bankHolidayPayFromBank)+' hrs.'+(bankHolidayPayFromOrdinary?' '+fmt1(bankHolidayPayFromOrdinary)+' hrs also deducted from ordinary holiday hours.':'')+' Holiday pay is included once in Holidays Taken.</div>'+'<div style="display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin-top:5px">'+bankHolidayToggleButtons+'</div>'
       +'</div>' : '')
     +'</div>'
     +'</div>'

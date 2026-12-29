@@ -130,7 +130,7 @@
    add(resetDate?'Leave earned (8% of '+num(accruedHours)+' hours since return)':'Leave earned (8%)',num(earned)+' hours');
    add('Holidays taken (entries)',num(leave)+' hours');
    add('Bank holiday credit (selected years)',num(bankCredit)+' hours');
-   if(data.carryLegacyBankCredits){const allocated=(data.holLogs||[]).filter(h=>String(h.year)<=y&&!h.excludeFromLeaveBalance).reduce((sum,h)=>sum+Math.min(Math.max(0,Number(h.bankHolidayAllocationHours)||0),Math.max(0,Number(h.hours)||0)),0);add('Bank-holiday pay allocated (included in holidays taken)',num(allocated)+' hours');add('Bank-holiday remainder',num(bankCredit-allocated)+' hours');}
+   if(data.carryLegacyBankCredits){const allocated=(data.holLogs||[]).filter(h=>String(h.year)<=y&&!h.excludeFromLeaveBalance).reduce((sum,h)=>sum+Math.min(Math.max(0,Number(h.bankHolidayAllocationHours)||0),Math.max(0,Number(h.hours)||0)),0);const fromBank=Math.min(bankCredit,allocated);const excess=Math.max(0,allocated-bankCredit);add('Holiday pay used from bank holidays (included in holidays taken)',num(fromBank)+' hours');add('Bank-holiday remainder',num(bankCredit-fromBank)+' hours');if(excess)add('Additional holiday pay deducted from ordinary hours',num(excess)+' hours');}
    if(beforeSource){
      const person=String((data.profile||{}).name||'');
      if(person==='Ibrar Tufail' && confirmedHistory){
